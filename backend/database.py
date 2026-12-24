@@ -1,0 +1,50 @@
+import sqlite3
+from pathlib import Path
+
+DB_PATH = Path(__file__).parent / "coach_crowd.db"
+
+def get_connection():
+    conn = sqlite3.connect(DB_PATH)
+    conn.row_factory = sqlite3.Row  # Lets us access columns by name
+    return conn
+
+def init_db():
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS trains (
+            train_id TEXT PRIMARY KEY,
+            route_name TEXT NOT NULL,
+            coach_count INTEGER NOT NULL,
+            departure_time TEXT NOT NULL
+        )
+    """)
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS reports (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            train_id TEXT NOT NULL,
+            coach_no INTEGER NOT NULL,
+            level INTEGER NOT NULL CHECK(level IN (1, 2, 3)),
+            source TEXT NOT NULL CHECK(source IN ('user', 'cv_cam')),
+            timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
+            device_hash TEXT NOT NULL,
+            FOREIGN KEY (train_id) REFERENCES trains(train_id)
+        )
+    """)
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS historical_baseline (
+            train_id TEXT NOT NULL,
+            coach_no INTEGER NOT NULL,
+            day_of_week INTEGER NOT NULL,
+            time_slot TEXT NOT NULL,
+            avg_score REAL NOT NULL,
+            PRIMARY KEY (train_id, coach_no, day_of_week, time_slot),
+            FOREIGN KEY (train_id) REFERENCES trains(train_id)
+        )
+    """)
+
+    conn.commit()
+    conn.close()

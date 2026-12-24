@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CoachCrowd</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+
+<body class="bg-slate-950 text-slate-100 min-h-screen flex items-center justify-center p-4">
+
+    <!-- Phase 3: Post-Boarding Feedback Trigger -->
+    <div class="mt-5 pt-4 border-t border-slate-700">
+        <button onclick="schedulePostBoardingPrompt()"
+            class="w-full bg-blue-600 hover:bg-blue-500 active:scale-95 transition py-2.5 rounded-xl text-sm font-semibold">
+            🔔 Track This Train (Demo: Prompt in 5s)
+        </button>
+        <p id="trackStatus" class="text-center text-[11px] text-slate-400 mt-2 h-4"></p>
+    </div>
+    <!-- Simulated Lock-Screen Notification Popup -->
+    <div id="notifBanner"
+        class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 w-[92%] max-w-md bg-slate-950 border border-blue-500/60 rounded-2xl p-4 shadow-2xl z-50">
+        <div class="flex justify-between items-start mb-2">
+            <div>
+                <p class="text-[10px] uppercase tracking-wider text-blue-400 font-semibold">CoachCrowd • 10 min after
+                    boarding</p>
+                <p id="notifTitle" class="text-sm font-bold text-white mt-0.5">How was your coach?</p>
+            </div>
+            <button onclick="dismissNotif()" class="text-slate-400 hover:text-white text-xs">✕</button>
+        </div>
+        <div class="grid grid-cols-3 gap-2 mt-3">
+            <button onclick="submitQuickNotifVote(1)"
+                class="bg-emerald-600 hover:bg-emerald-500 py-2 rounded-lg text-xs font-semibold">Green: Seats</button>
+            <button onclick="submitQuickNotifVote(2)"
+                class="bg-amber-500 hover:bg-amber-400 py-2 rounded-lg text-xs font-semibold text-slate-900">Yellow:
+                Stand</button>
+            <button onclick="submitQuickNotifVote(3)"
+                class="bg-rose-600 hover:bg-rose-500 py-2 rounded-lg text-xs font-semibold">Red: Packed</button>
+        </div>
+    </div>
+
+
+    <main class="w-full max-w-xl bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl">
+        <header class="mb-5">
+            <h1 class="text-xl font-bold tracking-tight">CoachCrowd</h1>
+            <p class="text-xs text-slate-400 mt-1">Live &amp; estimated crowd levels per train coach</p>
+        </header>
+
+        <!-- Train selector -->
+        <div class="mb-5">
+            <label for="trainSelect" class="block text-xs font-medium text-slate-400 mb-1.5">
+                Select Train
+            </label>
+            <select id="trainSelect" onchange="loadTrain()"
+                class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                <option value="sealdah_0815">8:15 AM Sealdah Local (via Kanchrapara)</option>
+                <option value="ranaghat_0840">8:40 AM Ranaghat Local (via Kanchrapara)</option>
+            </select>
+        </div>
+
+        <!-- Legend -->
+        <div class="flex items-center gap-4 text-xs text-slate-400 mb-3">
+            <span class="flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Seats
+            </span>
+            <span class="flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span> Standing
+            </span>
+            <span class="flex items-center gap-1.5">
+                <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span> Packed
+            </span>
+        </div>
+
+        <!-- Coach bar -->
+        <div id="trainBar" class="flex items-center gap-2 overflow-x-auto pb-2 min-h-[4rem]">
+            <p class="text-xs text-slate-400">Loading coaches...</p>
+        </div>
+
+        <!-- Selected coach panel -->
+        <section id="coachPanel" class="hidden mt-5 bg-slate-800/70 border border-slate-700 rounded-xl p-4">
+            <div class="flex items-center justify-between mb-3">
+                <div>
+                    <h2 id="panelTitle" class="text-base font-bold">Coach 1</h2>
+                    <p id="panelStatus" class="text-sm font-bold text-emerald-400">Seats (1.0)</p>
+                </div>
+                <span id="panelBadge"
+                    class="text-[11px] font-medium px-2.5 py-1 rounded-full bg-slate-700 text-slate-200">
+                    Estimated (Baseline)
+                </span>
+            </div>
+            <!-- Phase 3: Post-Boarding Feedback Trigger -->
+            <div class="mt-5 pt-4 border-t border-slate-700">
+                <button onclick="schedulePostBoardingPrompt()"
+                    class="w-full bg-blue-600 hover:bg-blue-500 active:scale-95 transition py-2.5 rounded-xl text-sm font-semibold">
+                    🔔 Track This Train (Demo: Prompt in 5s)
+                </button>
+                <p id="trackStatus" class="text-center text-[11px] text-slate-400 mt-2 h-4"></p>
+            </div>
+            <p class="text-xs text-slate-400 mb-2">Report current crowd level:</p>
+            <div class="grid grid-cols-3 gap-2">
+                <button onclick="submitVote(1)"
+                    class="py-2 rounded-lg text-xs font-semibold bg-emerald-500 text-slate-950 hover:bg-emerald-400 transition active:scale-95">
+                    Seats
+                </button>
+                <button onclick="submitVote(2)"
+                    class="py-2 rounded-lg text-xs font-semibold bg-amber-400 text-slate-950 hover:bg-amber-300 transition active:scale-95">
+                    Standing
+                </button>
+                <button onclick="submitVote(3)"
+                    class="py-2 rounded-lg text-xs font-semibold bg-rose-500 text-slate-950 hover:bg-rose-400 transition active:scale-95">
+                    Packed
+                </button>
+            </div>
+        </section>
+
+        <p id="toast" class="text-center text-xs mt-3 h-4"></p>
+    </main>
+
+    <script>
+        let notifTimer = null;
+
+        function schedulePostBoardingPrompt() {
+            const trainSelect = document.getElementById("trainSelect");
+            const trainName = trainSelect.options[trainSelect.selectedIndex].text;
+            const coachNo = selectedCoachIndex !== null ? currentCoaches[selectedCoachIndex].coach : 5;
+            const status = document.getElementById("trackStatus");
+
+            if (notifTimer) clearTimeout(notifTimer);
+            status.innerText = `Tracking ${trainName} — prompt arriving in 5s (10 min in real life)...`;
+
+            notifTimer = setTimeout(() => {
+                document.getElementById("notifTitle").innerText = `${trainName} — Coach ${coachNo}: How was it?`;
+                document.getElementById("notifBanner").classList.remove("hidden");
+                status.innerText = "";
+            }, 5000);
+        }
+
+        function dismissNotif() {
+            document.getElementById("notifBanner").classList.add("hidden");
+        }
+
+        async function submitQuickNotifVote(level) {
+            if (selectedCoachIndex === null) selectedCoachIndex = 4; // Default Coach 5
+            await submitVote(level);
+            dismissNotif();
+        }
+
+        const API_BASE = "http://127.0.0.1:8000";
+
+        // Simple unique device ID saved in the browser for the 5-min rate limit
+        function getDeviceHash() {
+            let id = localStorage.getItem("coach_crowd_device_id");
+            if (!id) {
+                id = "dev_" + Math.random().toString(36).substring(2, 10);
+                localStorage.setItem("coach_crowd_device_id", id);
+            }
+            return id;
+        }
+
+        let currentCoaches = [];
+        let selectedCoachIndex = null;
+
+        function getLevelMeta(level) {
+            if (level === 1) return { bg: "bg-emerald-500", text: "text-emerald-400", label: "Seats" };
+            if (level === 2) return { bg: "bg-amber-400", text: "text-amber-400", label: "Standing" };
+            return { bg: "bg-rose-500", text: "text-rose-400", label: "Packed" };
+        }
+
+        function showToast(msg, isError = false) {
+            const toast = document.getElementById("toast");
+            toast.innerText = msg;
+            toast.className = `text-center text-xs mt-3 h-4 ${isError ? "text-rose-400" : "text-emerald-400"}`;
+            setTimeout(() => (toast.innerText = ""), 3000);
+        }
+
+        // Fetch predictions from FastAPI (GET /predict/{train_id})
+        async function loadTrain() {
+            const trainId = document.getElementById("trainSelect").value;
+            const bar = document.getElementById("trainBar");
+
+            try {
+                const res = await fetch(`${API_BASE}/predict/${trainId}`);
+                if (!res.ok) throw new Error("Could not load train data");
+                const data = await res.json();
+                currentCoaches = data.coaches;
+                renderTrainBar();
+
+                // Keep panel updated if a coach is already selected
+                if (selectedCoachIndex !== null) {
+                    selectCoach(selectedCoachIndex, false);
+                }
+            } catch (err) {
+                bar.innerHTML = `<p class="text-xs text-rose-400">Backend offline. Run: fastapi dev main.py</p>`;
+            }
+        }
+
+        function renderTrainBar() {
+            const bar = document.getElementById("trainBar");
+            bar.innerHTML = "";
+
+            currentCoaches.forEach((item, index) => {
+                const meta = getLevelMeta(item.level);
+                const btn = document.createElement("button");
+                const isSelected = selectedCoachIndex === index;
+
+                btn.className = `flex-shrink-0 w-10 h-14 rounded-lg ${meta.bg} flex flex-col items-center justify-center font-bold text-slate-900 transition transform active:scale-95 ${isSelected ? "ring-2 ring-white scale-105" : "opacity-90 hover:opacity-100"
+                    }`;
+                btn.innerHTML = `<span class="text-xs">${item.coach}</span>`;
+                btn.onclick = () => selectCoach(index, true);
+                bar.appendChild(btn);
+            });
+        }
+
+        function selectCoach(index, shouldReRender = true) {
+            selectedCoachIndex = index;
+            const item = currentCoaches[index];
+            const meta = getLevelMeta(item.level);
+
+            document.getElementById("coachPanel").classList.remove("hidden");
+            document.getElementById("panelTitle").innerText = `Coach ${item.coach}`;
+            document.getElementById("panelBadge").innerText =
+                item.source === "Live" ? "Live Report" : "Estimated (Baseline)";
+
+            const statusEl = document.getElementById("panelStatus");
+            statusEl.innerText = `${meta.label} (${item.score})`;
+            statusEl.className = `text-sm font-bold ${meta.text}`;
+
+            if (shouldReRender) renderTrainBar();
+        }
+
+        // Submit vote to FastAPI (POST /report)
+        async function submitVote(newLevel) {
+            if (selectedCoachIndex === null) return;
+            const trainId = document.getElementById("trainSelect").value;
+            const coachNo = currentCoaches[selectedCoachIndex].coach;
+
+            try {
+                const res = await fetch(`${API_BASE}/report`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        train_id: trainId,
+                        coach_no: coachNo,
+                        level: newLevel,
+                        source: "user",
+                        device_hash: getDeviceHash(),
+                    }),
+                });
+
+                const data = await res.json();
+
+                if (!res.ok) {
+                    // Shows the 429 rate-limit message cleanly
+                    showToast(data.detail || "Could not submit report", true);
+                    return;
+                }
+
+                showToast(`Saved live report for Coach ${coachNo}!`);
+                await loadTrain(); // Re-fetch fresh time-decay scores from backend
+            } catch (err) {
+                showToast("Server error — is FastAPI running?", true);
+            }
+        }
+
+        // Initial load
+        loadTrain();
+    </script>
+</body>
+
+</html>
