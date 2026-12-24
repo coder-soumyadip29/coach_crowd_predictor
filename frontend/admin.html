@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CoachCrowd — Admin Panel</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+
+<body class="bg-slate-900 text-white min-h-screen p-6 font-sans">
+
+    <div class="max-w-5xl mx-auto">
+        <!-- Header -->
+        <div class="flex flex-wrap justify-between items-center gap-4 mb-6">
+            <div>
+                <h1 class="text-2xl font-bold text-blue-400">CoachCrowd Admin Panel</h1>
+                <p class="text-xs text-slate-400 mt-1">Live feed of user & CV camera reports from SQLite</p>
+            </div>
+            <div class="flex items-center gap-3">
+                <span id="lastUpdated" class="text-xs text-slate-400">Waiting for data...</span>
+                <button onclick="loadReports()"
+                    class="bg-blue-600 hover:bg-blue-500 active:scale-95 transition px-4 py-2 rounded-lg text-xs font-semibold">
+                    Refresh Now
+                </button>
+            </div>
+        </div>
+
+        <!-- Summary Cards -->
+        <div class="grid grid-cols-3 gap-4 mb-6">
+            <div class="bg-slate-800 border border-slate-700 rounded-xl p-4">
+                <p class="text-xs text-slate-400 uppercase">Total Reports</p>
+                <p id="statTotal" class="text-2xl font-bold mt-1">0</p>
+            </div>
+            <div class="bg-slate-800 border border-slate-700 rounded-xl p-4">
+                <p class="text-xs text-slate-400 uppercase">User Reports</p>
+                <p id="statUsers" class="text-2xl font-bold text-emerald-400 mt-1">0</p>
+            </div>
+            <div class="bg-slate-800 border border-slate-700 rounded-xl p-4">
+                <p class="text-xs text-slate-400 uppercase">CV Camera Reports</p>
+                <p id="statCv" class="text-2xl font-bold text-amber-400 mt-1">0</p>
+            </div>
+        </div>
+
+        <!-- Reports Table -->
+        <div class="bg-slate-800 border border-slate-700 rounded-2xl overflow-hidden shadow-xl">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                    <thead class="bg-slate-950/60 text-xs uppercase text-slate-400 border-b border-slate-700">
+                        <tr>
+                            <th class="py-3 px-4">ID</th>
+                            <th class="py-3 px-4">User</th>
+                            <th class="py-3 px-4">Phone / Contact</th>
+                            <th class="py-3 px-4">Train</th>
+                            <th class="py-3 px-4">Coach</th>
+                            <th class="py-3 px-4">Status</th>
+                            <th class="py-3 px-4">Source</th>
+                            <th class="py-3 px-4">Timestamp (UTC)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="reportsBody" class="divide-y divide-slate-700/60">
+                        <tr>
+                            <td colspan="8" class="py-8 text-center text-slate-400 text-xs">Loading reports...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = "http://127.0.0.1:8000";
+
+        function getLevelBadge(level) {
+            if (level === 1) return `<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-400">Green: Seats</span>`;
+            if (level === 2) return `<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-400">Yellow: Standing</span>`;
+            return `<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-500/20 text-rose-400">Red: Packed</span>`;
+        }
+
+        async function loadReports() {
+            const tbody = document.getElementById("reportsBody");
+            try {
+                const res = await fetch(`${API_BASE}/admin/reports`);
+                if (!res.ok) throw new Error("Failed to fetch admin reports");
+                const rows = await res.json();
+
+                // Update summary stats
+                document.getElementById("statTotal").innerText = rows.length;
+                document.getElementById("statUsers").innerText = rows.filter(r => r.source === "user").length;
+                document.getElementById("statCv").innerText = rows.filter(r => r.source === "cv_cam").length;
+                document.getElementById("lastUpdated").innerText = `Updated: ${new Date().toLocaleTimeString()}`;
+
+                if (rows.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-slate-400 text-xs">No reports submitted yet.</td></tr>`;
+                    return;
+                }
+
+                tbody.innerHTML = rows.map(r => `
+          <tr class="hover:bg-slate-700/30 transition">
+            <td class="py-3 px-4 text-slate-400 text-xs">#${r.id}</td>
+            <td class="py-3 px-4 font-semibold">${r.user_name}</td>
+            <td class="py-3 px-4 text-slate-300 font-mono text-xs">${r.contact}</td>
+            <td class="py-3 px-4 text-slate-300 text-xs">${r.train_id}</td>
+            <td class="py-3 px-4 font-bold">Coach ${r.coach_no}</td>
+            <td class="py-3 px-4">${getLevelBadge(r.level)}</td>
+            <td class="py-3 px-4">
+              <span class="text-xs px-2 py-0.5 rounded ${r.source === 'cv_cam' ? 'bg-purple-500/20 text-purple-300' : 'bg-blue-500/20 text-blue-300'}">
+                ${r.source}
+              </span>
+            </td>
+            <td class="py-3 px-4 text-slate-400 text-xs">${r.timestamp}</td>
+          </tr>
+        `).join("");
+            } catch (err) {
+                tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-rose-400 text-xs">Could not reach backend at ${API_BASE}/admin/reports. Make sure FastAPI is running and updated.</td></tr>`;
+            }
+        }
+
+        // Load immediately, then auto-refresh every 5 seconds
+        loadReports();
+        setInterval(loadReports, 5000);
+    </script>
+</body>
+
+</html>

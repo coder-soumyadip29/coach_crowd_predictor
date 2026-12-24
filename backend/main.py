@@ -7,7 +7,15 @@ from database import get_connection, init_db
 from scoring import compute_time_decay_score, score_to_level
 
 app = FastAPI(title="CoachCrowd API")
-
+@app.get("/admin/reports")
+def get_all_reports():
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute("SELECT * FROM reports ORDER BY timestamp DESC LIMIT 50")
+    rows = cursor.fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+    
 # Allow your local frontend/index.html to call this API
 app.add_middleware(
     CORSMiddleware,
