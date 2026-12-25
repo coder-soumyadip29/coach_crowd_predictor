@@ -254,3 +254,41 @@ def get_nearest_stations(lat: float, lng: float, limit: int = 3):
     ]
     ranked.sort(key=lambda x: x["distance_km"])
     return ranked[:limit]
+
+    import os
+import httpx
+
+RAILRADAR_API_KEY = os.getenv("RAILRADAR_API_KEY", "")
+RAILRADAR_BASE = "https://api.railradar.in/v1"
+
+@app.get("/trains/between")
+async def trains_between_stations(
+    from_station: str,
+    to_station: str,
+    date: str | None = None,
+    live: bool = False,
+):
+    """
+    Search upcoming trains between any two station codes (e.g., KPA -> SDAH, BDC -> HWH).
+    Uses RailRadar API when RAILRADAR_API_KEY is configured.
+    """
+    if not RAILRADAR_API_KEY:
+        raise HTTPException(
+            status_code=503,
+            detail="RAILRADAR_API_KEY is not set in environment variables.",
+        )
+
+    url = f"{RAILRADAR_BASE}/trains/between/{from_station.upper()}/{to_station.upper()}"
+    params = {"live": str(live).lower()}
+    if date:
+        params["date"] = date
+
+    headers = {"Authorization": f"Bearer {RAILRADAR_API_KEY}"}
+
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        res = await client.get(url, params=params, headers=headers)
+
+    if res.status_code != 200:
+        raise HTTPException(status_code=res.status_code, detail=res.text)
+
+    return res.json()
