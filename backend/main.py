@@ -6,6 +6,8 @@ from pydantic import BaseModel, Field
 from database import get_connection, init_db
 from scoring import compute_time_decay_score, score_to_level
 
+import math
+
 app = FastAPI(title="CoachCrowd API")
 @app.get("/admin/reports")
 def get_all_reports():
@@ -216,3 +218,33 @@ def get_admin_reports():
     rows = [dict(r) for r in cursor.fetchall()]
     conn.close()
     return rows
+
+
+
+
+STATIONS_COORDS = [
+    {"code": "SDAH", "name": "Sealdah",     "lat": 22.5675, "lng": 88.3708},
+    {"code": "DDJ",  "name": "Dum Dum Jn",  "lat": 22.6213, "lng": 88.3932},
+    {"code": "BLH",  "name": "Belgharia",   "lat": 22.6552, "lng": 88.3746},
+    {"code": "AGP",  "name": "Agarpara",    "lat": 22.6776, "lng": 88.3755},
+    {"code": "BP",   "name": "Barrackpore", "lat": 22.7604, "lng": 88.3701},
+    {"code": "NH",   "name": "Naihati Jn",  "lat": 22.8935, "lng": 88.4201},
+    {"code": "KPA",  "name": "Kanchrapara", "lat": 22.9429, "lng": 88.4357},
+    {"code": "RHA",  "name": "Ranaghat Jn", "lat": 23.1753, "lng": 88.5670},
+]
+
+def haversine_km(lat1, lon1, lat2, lon2):
+    R = 6371.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp, dl = math.radians(lat2 - lat1), math.radians(lon2 - lon1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return round(2 * R * math.asin(math.sqrt(a)), 2)
+
+@app.get("/stations/nearest")
+def get_nearest_stations(lat: float, lng: float, limit: int = 3):
+    ranked = [
+        {**s, "distance_km": haversine_km(lat, lng, s["lat"], s["lng"])}
+        for s in STATIONS_COORDS
+    ]
+    ranked.sort(key=lambda x: x["distance_km"])
+    return ranked[:limit]
