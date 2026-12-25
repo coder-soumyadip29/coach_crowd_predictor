@@ -12,12 +12,36 @@ def init_db():
     conn = get_connection()
     cursor = conn.cursor()
 
+
+
     cursor.execute("""
         CREATE TABLE IF NOT EXISTS trains (
             train_id TEXT PRIMARY KEY,
             route_name TEXT NOT NULL,
             coach_count INTEGER NOT NULL,
             departure_time TEXT NOT NULL
+        )
+    """)
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS users (
+            user_id INTEGER PRIMARY KEY AUTOINCREMENT,
+            phone_or_email TEXT NOT NULL UNIQUE,
+            display_name TEXT NOT NULL,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS stops (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            train_id TEXT NOT NULL,
+            station_name TEXT NOT NULL,
+            stop_order INTEGER NOT NULL,
+            arrival_time TEXT NOT NULL,
+            departure_time TEXT NOT NULL,
+            platform_no INTEGER NOT NULL,
+            FOREIGN KEY (train_id) REFERENCES trains(train_id)
         )
     """)
 
@@ -30,7 +54,9 @@ def init_db():
             source TEXT NOT NULL CHECK(source IN ('user', 'cv_cam')),
             timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
             device_hash TEXT NOT NULL,
-            FOREIGN KEY (train_id) REFERENCES trains(train_id)
+            user_id INTEGER,
+            FOREIGN KEY (train_id) REFERENCES trains(train_id),
+            FOREIGN KEY (user_id) REFERENCES users(user_id)
         )
     """)
 
@@ -42,6 +68,19 @@ def init_db():
             time_slot TEXT NOT NULL,
             avg_score REAL NOT NULL,
             PRIMARY KEY (train_id, coach_no, day_of_week, time_slot),
+            FOREIGN KEY (train_id) REFERENCES trains(train_id)
+        )
+    """)
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS stops (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            train_id TEXT NOT NULL,
+            station_name TEXT NOT NULL,
+            stop_order INTEGER NOT NULL,
+            arrival_time TEXT NOT NULL,
+            departure_time TEXT NOT NULL,
+            platform_no INTEGER NOT NULL,
             FOREIGN KEY (train_id) REFERENCES trains(train_id)
         )
     """)

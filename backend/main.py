@@ -15,7 +15,7 @@ def get_all_reports():
     rows = cursor.fetchall()
     conn.close()
     return [dict(r) for r in rows]
-    
+
 # Allow your local frontend/index.html to call this API
 app.add_middleware(
     CORSMiddleware,
@@ -26,12 +26,38 @@ app.add_middleware(
 
 init_db()
 
+class LoginIn(BaseModel):
+    phone_or_email: str = Field(..., min_length=3)
+    display_name: str = Field(..., min_length=1)
+
 class ReportIn(BaseModel):
     train_id: str
     coach_no: int = Field(..., ge=1, le=12)
     level: int = Field(..., ge=1, le=3)
     source: str = Field(default="user", pattern="^(user|cv_cam)$")
     device_hash: str
+    user_id: int | None = None
+
+@app.post("/auth/login")
+def login_user(payload: LoginIn):
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        """
+        INSERT INTO users (phone_or_email, display_name)
+        VALUES (?, ?)
+        ON CONFLICT(phone_or_email) DO UPDATE SET display_name = excluded.display_name
+        """,
+        (payload.phone_or_email.strip(), payload.display_name.strip()),
+    )
+    conn.commit()
+    cursor.execute(
+        "SELECT user_id, phone_or_email, display_name FROM users WHERE phone_or_email = ?",
+        (payload.phone_or_email.strip(),),
+    )
+    user = dict(cursor.fetchone())
+    conn.close()
+    return user
 
 @app.post("/report")
 def submit_report(report: ReportIn):
@@ -57,10 +83,10 @@ def submit_report(report: ReportIn):
 
     cursor.execute(
         """
-        INSERT INTO reports (train_id, coach_no, level, source, device_hash)
-        VALUES (?, ?, ?, ?, ?)
+        INSERT INTO reports (train_id, coach_no, level, source, device_hash, user_id)
+        VALUES (?, ?, ?, ?, ?, ?)
         """,
-        (report.train_id, report.coach_no, report.level, report.source, report.device_hash),
+        (report.train_id, report.coach_no, report.level, report.source, report.device_hash, report.user_id),
     )
     conn.commit()
     conn.close()
@@ -114,3 +140,79 @@ def predict_train(train_id: str):
 
     conn.close()
     return {"train_id": train_id, "route_name": train["route_name"], "coaches": result}
+
+@app.get("/trains")
+def list_trains(query: str | None = None):
+    """List all trains, or filter by train_id / route_name."""
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    if query:
+        like = f"%{query}%"
+        cursor.execute(
+            "SELECT * FROM trains WHERE train_id LIKE ? OR route_name LIKE ?",
+            (like, like),
+        )
+    else:
+        cursor.execute("SELECT * FROM trains ORDER BY departure_time ASC")
+
+    rows = cursor.fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+@app.get("/trains/{train_id}/schedule")
+def get_train_schedule(train_id: str):
+    """Return full station timeline, arrival/departure times, and platform numbers."""
+    conn = get_connection()
+    cursor = conn.cursor()
+
+    cursor.execute("SELECT * FROM trains WHERE train_id = ?", (train_id,))
+    train = cursor.fetchone()
+    if not train:
+        conn.close()
+        raise HTTPException(status_code=404, detail="Train not found")
+
+    cursor.execute(
+        """
+        SELECT station_name, stop_order, arrival_time, departure_time, platform_no
+        FROM stops
+        WHERE train_id = ?
+        ORDER BY stop_order ASC
+        """,
+        (train_id,),
+    )
+    stops = [dict(r) for r in cursor.fetchall()]
+    conn.close()
+
+    return {
+        "train_id": train["train_id"],
+        "route_name": train["route_name"],
+        "coach_count": train["coach_count"],
+        "departure_time": train["departure_time"],
+        "stops": stops,
+    }
+
+
+@app.get("/admin/reports")
+def get_admin_reports():
+    conn = get_connection()
+    cursor = conn.cursor()
+    cursor.execute(
+        """
+        SELECT
+            u.display_name AS user_name,
+            u.phone_or_email AS contact,
+            r.train_id,
+            r.coach_no,
+            r.level,
+            r.source,
+            r.timestamp
+        FROM reports r
+        LEFT JOIN users u ON r.user_id = u.user_id
+        ORDER BY r.timestamp DESC, r.id DESC
+        """
+    )
+    rows = [dict(r) for r in cursor.fetchall()]
+    conn.close()
+    return rows
