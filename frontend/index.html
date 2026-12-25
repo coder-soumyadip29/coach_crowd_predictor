@@ -49,6 +49,23 @@
             </button>
             <p id="nearestStationResult" class="text-center text-[11px] text-emerald-400 mt-1.5 h-4"></p>
         </div>
+        <!-- From / To Train Search (RailRadar) -->
+        <div class="mb-5 p-3 bg-slate-900 rounded-xl border border-slate-700">
+            <label class="block text-[11px] uppercase tracking-wider text-slate-400 mb-2">
+                Search Upcoming Trains (Station Code)
+            </label>
+            <div class="grid grid-cols-2 gap-2 mb-2">
+                <input id="fromStation" type="text" placeholder="From (e.g. KPA)" value="KPA"
+                    class="bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-xs uppercase focus:outline-none focus:border-blue-500" />
+                <input id="toStation" type="text" placeholder="To (e.g. SDAH)" value="SDAH"
+                    class="bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-xs uppercase focus:outline-none focus:border-blue-500" />
+            </div>
+            <button onclick="searchTrainsBetween()"
+                class="w-full bg-indigo-600 hover:bg-indigo-500 active:scale-95 transition py-2 rounded-lg text-xs font-semibold">
+                🚆 Find Upcoming Trains
+            </button>
+            <div id="trainsList" class="mt-2 space-y-1.5 max-h-40 overflow-y-auto text-xs"></div>
+        </div>
 
         <!-- Legend -->
         <div class="flex justify-between text-xs mb-3 px-1">
@@ -383,6 +400,8 @@
             const out = document.getElementById("nearestStationResult");
             if (!navigator.geolocation) {
                 out.innerText = "Geolocation not supported by your browser.";
+                const fromInput = document.getElementById("fromStation");
+                if (fromInput && data[0].code) fromInput.value = data[0].code;
                 return;
             }
             out.innerText = "Detecting your location...";
@@ -415,6 +434,45 @@
                 },
                 { enableHighAccuracy: false, timeout: 6000, maximumAge: 60000 }
             );
+        }
+        async function searchTrainsBetween() {
+            const from = document.getElementById("fromStation").value.trim().toUpperCase();
+            const to = document.getElementById("toStation").value.trim().toUpperCase();
+            const list = document.getElementById("trainsList");
+
+            if (!from || !to) {
+                list.innerHTML = `<p class="text-rose-400 text-[11px]">Enter both station codes (e.g., KPA and SDAH).</p>`;
+                return;
+            }
+
+            list.innerHTML = `<p class="text-slate-400 text-[11px]">Searching trains ${from} → ${to}...</p>`;
+
+            try {
+                const res = await fetch(`${API_BASE}/trains/between?from_station=${from}&to_station=${to}&live=false`);
+                if (!res.ok) {
+                    const err = await res.json().catch(() => ({}));
+                    throw new Error(err.detail || `HTTP ${res.status}`);
+                }
+                const data = await res.json();
+                const trains = data.trains || data.data || (Array.isArray(data) ? data : []);
+
+                if (!trains.length) {
+                    list.innerHTML = `<p class="text-slate-400 text-[11px]">No trains found between ${from} and ${to}.</p>`;
+                    return;
+                }
+
+                list.innerHTML = trains.slice(0, 8).map(t => `
+          <div class="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-2 flex justify-between items-center">
+            <div>
+              <p class="font-semibold text-white text-[11px]">${t.train_number || t.number || ""} ${t.train_name || t.name || "Train"}</p>
+              <p class="text-[10px] text-slate-400">${t.departure_time || t.from_std || "--:--"} → ${t.arrival_time || t.to_sta || "--:--"}</p>
+            </div>
+            <span class="text-[10px] px-2 py-0.5 rounded bg-blue-500/20 text-blue-300">Live</span>
+          </div>
+        `).join("");
+            } catch (err) {
+                list.innerHTML = `<p class="text-rose-400 text-[11px]">Error: ${err.message}</p>`;
+            }
         }
         // Initial load
         loadTrain();
