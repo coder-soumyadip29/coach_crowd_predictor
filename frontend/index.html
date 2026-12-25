@@ -4,20 +4,161 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>CoachCrowd</title>
+    <title>CoachCrowd — Train Crowd Predictor & Admin</title>
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
 
-<body class="bg-slate-950 text-slate-100 min-h-screen flex items-center justify-center p-4">
+<body class="bg-slate-900 text-white min-h-screen flex flex-col items-center p-4 font-sans">
 
-    <!-- Phase 3: Post-Boarding Feedback Trigger -->
-    <div class="mt-5 pt-4 border-t border-slate-700">
-        <button onclick="schedulePostBoardingPrompt()"
-            class="w-full bg-blue-600 hover:bg-blue-500 active:scale-95 transition py-2.5 rounded-xl text-sm font-semibold">
-            🔔 Track This Train (Demo: Prompt in 5s)
-        </button>
-        <p id="trackStatus" class="text-center text-[11px] text-slate-400 mt-2 h-4"></p>
-    </div>
+    <!-- Top Shared Navbar -->
+    <nav
+        class="w-full max-w-5xl flex flex-wrap justify-between items-center gap-3 mb-6 bg-slate-800/80 border border-slate-700 px-4 py-3 rounded-2xl">
+        <div>
+            <h1 class="text-xl font-bold tracking-tight text-blue-400">CoachCrowd</h1>
+            <p class="text-[11px] text-slate-400">Know where to stand before the train arrives</p>
+        </div>
+        <div class="flex gap-2">
+            <button id="tabUser" onclick="switchView('user')"
+                class="px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 text-white transition">
+                🚆 CoachCrowd
+            </button>
+            <button id="tabAdmin" onclick="switchView('admin')"
+                class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-700 text-slate-300 hover:bg-slate-600 transition">
+                🛡️ Admin Panel
+            </button>
+        </div>
+    </nav>
+
+    <!-- ==================== VIEW 1: COMMUTER APP ==================== -->
+    <main id="userView" class="w-full max-w-md bg-slate-800 rounded-2xl p-5 shadow-xl border border-slate-700">
+        <!-- Train Selector -->
+        <div class="mb-5">
+            <label class="block text-xs uppercase tracking-wider text-slate-400 mb-2">Select Train</label>
+            <select id="trainSelect" onchange="loadTrain()"
+                class="w-full bg-slate-900 border border-slate-600 rounded-xl p-3 text-sm focus:outline-none focus:border-blue-500">
+                <option value="sealdah_0815">8:15 AM Sealdah Local (via Kanchrapara)</option>
+                <option value="ranaghat_0840">8:40 AM Ranaghat Local (via Kanchrapara)</option>
+            </select>
+        </div>
+
+        <!-- Legend -->
+        <div class="flex justify-between text-xs mb-3 px-1">
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-emerald-500"></span>
+                Seats</span>
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-amber-400"></span>
+                Standing</span>
+            <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-rose-500"></span> Packed</span>
+        </div>
+
+        <!-- Direction Indicator -->
+        <div class="text-[11px] text-slate-400 flex justify-between mb-1 px-1">
+            <span>← Front (Engine)</span>
+            <span>Back (Guard) →</span>
+        </div>
+
+        <!-- Horizontal 12-Coach Bar -->
+        <div id="trainBar" class="flex gap-1.5 overflow-x-auto pb-3 pt-1"></div>
+
+        <!-- Selected Coach Detail & Voting Panel -->
+        <div id="coachPanel" class="mt-4 bg-slate-900 rounded-xl p-4 border border-slate-700 hidden">
+            <div class="flex justify-between items-center mb-3">
+                <div>
+                    <h2 id="panelTitle" class="text-lg font-semibold">Coach 1</h2>
+                    <span id="panelBadge"
+                        class="text-[11px] px-2 py-0.5 rounded-full bg-slate-700 text-slate-300">Estimated
+                        (Baseline)</span>
+                </div>
+                <div id="panelStatus" class="text-sm font-bold">Seats</div>
+            </div>
+
+            <p class="text-xs text-slate-400 mb-3">Are you on this coach? Tap to update live:</p>
+            <div class="grid grid-cols-3 gap-2">
+                <button onclick="submitVote(1)"
+                    class="bg-emerald-600 hover:bg-emerald-500 active:scale-95 transition py-2.5 rounded-lg text-xs font-semibold">
+                    Green: Seats
+                </button>
+                <button onclick="submitVote(2)"
+                    class="bg-amber-500 hover:bg-amber-400 active:scale-95 transition py-2.5 rounded-lg text-xs font-semibold text-slate-900">
+                    Yellow: Standing
+                </button>
+                <button onclick="submitVote(3)"
+                    class="bg-rose-600 hover:bg-rose-500 active:scale-95 transition py-2.5 rounded-lg text-xs font-semibold">
+                    Red: Packed
+                </button>
+            </div>
+        </div>
+
+        <!-- Status Toast -->
+        <p id="toast" class="text-center text-xs text-emerald-400 mt-3 h-4"></p>
+
+        <!-- Post-Boarding Feedback Trigger -->
+        <div class="mt-4 pt-4 border-t border-slate-700">
+            <button onclick="schedulePostBoardingPrompt()"
+                class="w-full bg-blue-600 hover:bg-blue-500 active:scale-95 transition py-2.5 rounded-xl text-sm font-semibold">
+                🔔 Track This Train (Demo: Prompt in 5s)
+            </button>
+            <p id="trackStatus" class="text-center text-[11px] text-slate-400 mt-2 h-4"></p>
+        </div>
+    </main>
+
+    <!-- ==================== VIEW 2: ADMIN PANEL ==================== -->
+    <section id="adminView" class="w-full max-w-5xl hidden">
+        <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
+            <div>
+                <h2 class="text-lg font-bold text-white">Live Reports Dashboard</h2>
+                <p class="text-xs text-slate-400">Auto-refreshes every 5 seconds</p>
+            </div>
+            <div class="flex items-center gap-3">
+                <span id="lastUpdated" class="text-xs text-slate-400">Waiting...</span>
+                <button onclick="loadAdminReports()"
+                    class="bg-blue-600 hover:bg-blue-500 px-3 py-1.5 rounded-lg text-xs font-semibold">
+                    Refresh Now
+                </button>
+            </div>
+        </div>
+
+        <!-- Summary Cards -->
+        <div class="grid grid-cols-3 gap-4 mb-5">
+            <div class="bg-slate-800 border border-slate-700 rounded-xl p-4">
+                <p class="text-xs text-slate-400 uppercase">Total Reports</p>
+                <p id="statTotal" class="text-2xl font-bold mt-1">0</p>
+            </div>
+            <div class="bg-slate-800 border border-slate-700 rounded-xl p-4">
+                <p class="text-xs text-slate-400 uppercase">User Reports</p>
+                <p id="statUsers" class="text-2xl font-bold text-emerald-400 mt-1">0</p>
+            </div>
+            <div class="bg-slate-800 border border-slate-700 rounded-xl p-4">
+                <p class="text-xs text-slate-400 uppercase">CV Camera Reports</p>
+                <p id="statCv" class="text-2xl font-bold text-amber-400 mt-1">0</p>
+            </div>
+        </div>
+
+        <!-- Reports Table -->
+        <div class="bg-slate-800 border border-slate-700 rounded-2xl overflow-hidden shadow-xl">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-sm">
+                    <thead class="bg-slate-950/60 text-xs uppercase text-slate-400 border-b border-slate-700">
+                        <tr>
+                            <th class="py-3 px-4">ID</th>
+                            <th class="py-3 px-4">User</th>
+                            <th class="py-3 px-4">Phone / Contact</th>
+                            <th class="py-3 px-4">Train</th>
+                            <th class="py-3 px-4">Coach</th>
+                            <th class="py-3 px-4">Status</th>
+                            <th class="py-3 px-4">Source</th>
+                            <th class="py-3 px-4">Timestamp (UTC)</th>
+                        </tr>
+                    </thead>
+                    <tbody id="reportsBody" class="divide-y divide-slate-700/60">
+                        <tr>
+                            <td colspan="8" class="py-8 text-center text-slate-400 text-xs">Loading reports...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </section>
+
     <!-- Simulated Lock-Screen Notification Popup -->
     <div id="notifBanner"
         class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 w-[92%] max-w-md bg-slate-950 border border-blue-500/60 rounded-2xl p-4 shadow-2xl z-50">
@@ -40,115 +181,40 @@
         </div>
     </div>
 
-
-    <main class="w-full max-w-xl bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl">
-        <header class="mb-5">
-            <h1 class="text-xl font-bold tracking-tight">CoachCrowd</h1>
-            <p class="text-xs text-slate-400 mt-1">Live &amp; estimated crowd levels per train coach</p>
-        </header>
-
-        <!-- Train selector -->
-        <div class="mb-5">
-            <label for="trainSelect" class="block text-xs font-medium text-slate-400 mb-1.5">
-                Select Train
-            </label>
-            <select id="trainSelect" onchange="loadTrain()"
-                class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500">
-                <option value="sealdah_0815">8:15 AM Sealdah Local (via Kanchrapara)</option>
-                <option value="ranaghat_0840">8:40 AM Ranaghat Local (via Kanchrapara)</option>
-            </select>
-        </div>
-
-        <!-- Legend -->
-        <div class="flex items-center gap-4 text-xs text-slate-400 mb-3">
-            <span class="flex items-center gap-1.5">
-                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> Seats
-            </span>
-            <span class="flex items-center gap-1.5">
-                <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span> Standing
-            </span>
-            <span class="flex items-center gap-1.5">
-                <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span> Packed
-            </span>
-        </div>
-
-        <!-- Coach bar -->
-        <div id="trainBar" class="flex items-center gap-2 overflow-x-auto pb-2 min-h-[4rem]">
-            <p class="text-xs text-slate-400">Loading coaches...</p>
-        </div>
-
-        <!-- Selected coach panel -->
-        <section id="coachPanel" class="hidden mt-5 bg-slate-800/70 border border-slate-700 rounded-xl p-4">
-            <div class="flex items-center justify-between mb-3">
-                <div>
-                    <h2 id="panelTitle" class="text-base font-bold">Coach 1</h2>
-                    <p id="panelStatus" class="text-sm font-bold text-emerald-400">Seats (1.0)</p>
-                </div>
-                <span id="panelBadge"
-                    class="text-[11px] font-medium px-2.5 py-1 rounded-full bg-slate-700 text-slate-200">
-                    Estimated (Baseline)
-                </span>
-            </div>
-            <!-- Phase 3: Post-Boarding Feedback Trigger -->
-            <div class="mt-5 pt-4 border-t border-slate-700">
-                <button onclick="schedulePostBoardingPrompt()"
-                    class="w-full bg-blue-600 hover:bg-blue-500 active:scale-95 transition py-2.5 rounded-xl text-sm font-semibold">
-                    🔔 Track This Train (Demo: Prompt in 5s)
-                </button>
-                <p id="trackStatus" class="text-center text-[11px] text-slate-400 mt-2 h-4"></p>
-            </div>
-            <p class="text-xs text-slate-400 mb-2">Report current crowd level:</p>
-            <div class="grid grid-cols-3 gap-2">
-                <button onclick="submitVote(1)"
-                    class="py-2 rounded-lg text-xs font-semibold bg-emerald-500 text-slate-950 hover:bg-emerald-400 transition active:scale-95">
-                    Seats
-                </button>
-                <button onclick="submitVote(2)"
-                    class="py-2 rounded-lg text-xs font-semibold bg-amber-400 text-slate-950 hover:bg-amber-300 transition active:scale-95">
-                    Standing
-                </button>
-                <button onclick="submitVote(3)"
-                    class="py-2 rounded-lg text-xs font-semibold bg-rose-500 text-slate-950 hover:bg-rose-400 transition active:scale-95">
-                    Packed
-                </button>
-            </div>
-        </section>
-
-        <p id="toast" class="text-center text-xs mt-3 h-4"></p>
-    </main>
-
     <script>
-        let notifTimer = null;
-
-        function schedulePostBoardingPrompt() {
-            const trainSelect = document.getElementById("trainSelect");
-            const trainName = trainSelect.options[trainSelect.selectedIndex].text;
-            const coachNo = selectedCoachIndex !== null ? currentCoaches[selectedCoachIndex].coach : 5;
-            const status = document.getElementById("trackStatus");
-
-            if (notifTimer) clearTimeout(notifTimer);
-            status.innerText = `Tracking ${trainName} — prompt arriving in 5s (10 min in real life)...`;
-
-            notifTimer = setTimeout(() => {
-                document.getElementById("notifTitle").innerText = `${trainName} — Coach ${coachNo}: How was it?`;
-                document.getElementById("notifBanner").classList.remove("hidden");
-                status.innerText = "";
-            }, 5000);
-        }
-
-        function dismissNotif() {
-            document.getElementById("notifBanner").classList.add("hidden");
-        }
-
-        async function submitQuickNotifVote(level) {
-            if (selectedCoachIndex === null) selectedCoachIndex = 4; // Default Coach 5
-            await submitVote(level);
-            dismissNotif();
-        }
-
+        // Change this to your live Render URL after deploying backend
         const API_BASE = "http://127.0.0.1:8000";
 
-        // Simple unique device ID saved in the browser for the 5-min rate limit
+        let currentCoaches = [];
+        let selectedCoachIndex = null;
+        let notifTimer = null;
+        let adminInterval = null;
+
+        // --- View Switcher ---
+        function switchView(view) {
+            const userView = document.getElementById("userView");
+            const adminView = document.getElementById("adminView");
+            const tabUser = document.getElementById("tabUser");
+            const tabAdmin = document.getElementById("tabAdmin");
+
+            if (view === "admin") {
+                userView.classList.add("hidden");
+                adminView.classList.remove("hidden");
+                tabAdmin.className = "px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 text-white transition";
+                tabUser.className = "px-4 py-2 rounded-xl text-xs font-semibold bg-slate-700 text-slate-300 hover:bg-slate-600 transition";
+                loadAdminReports();
+                if (!adminInterval) adminInterval = setInterval(loadAdminReports, 5000);
+            } else {
+                adminView.classList.add("hidden");
+                userView.classList.remove("hidden");
+                tabUser.className = "px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 text-white transition";
+                tabAdmin.className = "px-4 py-2 rounded-xl text-xs font-semibold bg-slate-700 text-slate-300 hover:bg-slate-600 transition";
+                if (adminInterval) { clearInterval(adminInterval); adminInterval = null; }
+                loadTrain();
+            }
+        }
+
+        // --- User App Logic ---
         function getDeviceHash() {
             let id = localStorage.getItem("coach_crowd_device_id");
             if (!id) {
@@ -157,9 +223,6 @@
             }
             return id;
         }
-
-        let currentCoaches = [];
-        let selectedCoachIndex = null;
 
         function getLevelMeta(level) {
             if (level === 1) return { bg: "bg-emerald-500", text: "text-emerald-400", label: "Seats" };
@@ -174,37 +237,28 @@
             setTimeout(() => (toast.innerText = ""), 3000);
         }
 
-        // Fetch predictions from FastAPI (GET /predict/{train_id})
         async function loadTrain() {
             const trainId = document.getElementById("trainSelect").value;
             const bar = document.getElementById("trainBar");
-
             try {
                 const res = await fetch(`${API_BASE}/predict/${trainId}`);
-                if (!res.ok) throw new Error("Could not load train data");
+                if (!res.ok) throw new Error("Failed");
                 const data = await res.json();
                 currentCoaches = data.coaches;
                 renderTrainBar();
-
-                // Keep panel updated if a coach is already selected
-                if (selectedCoachIndex !== null) {
-                    selectCoach(selectedCoachIndex, false);
-                }
-            } catch (err) {
-                bar.innerHTML = `<p class="text-xs text-rose-400">Backend offline. Run: fastapi dev main.py</p>`;
+                if (selectedCoachIndex !== null) selectCoach(selectedCoachIndex, false);
+            } catch {
+                bar.innerHTML = `<p class="text-xs text-rose-400">Backend offline at ${API_BASE}</p>`;
             }
         }
 
         function renderTrainBar() {
             const bar = document.getElementById("trainBar");
             bar.innerHTML = "";
-
             currentCoaches.forEach((item, index) => {
                 const meta = getLevelMeta(item.level);
                 const btn = document.createElement("button");
-                const isSelected = selectedCoachIndex === index;
-
-                btn.className = `flex-shrink-0 w-10 h-14 rounded-lg ${meta.bg} flex flex-col items-center justify-center font-bold text-slate-900 transition transform active:scale-95 ${isSelected ? "ring-2 ring-white scale-105" : "opacity-90 hover:opacity-100"
+                btn.className = `flex-shrink-0 w-10 h-14 rounded-lg ${meta.bg} flex flex-col items-center justify-center font-bold text-slate-900 transition transform active:scale-95 ${selectedCoachIndex === index ? "ring-2 ring-white scale-105" : "opacity-90 hover:opacity-100"
                     }`;
                 btn.innerHTML = `<span class="text-xs">${item.coach}</span>`;
                 btn.onclick = () => selectCoach(index, true);
@@ -216,25 +270,19 @@
             selectedCoachIndex = index;
             const item = currentCoaches[index];
             const meta = getLevelMeta(item.level);
-
             document.getElementById("coachPanel").classList.remove("hidden");
             document.getElementById("panelTitle").innerText = `Coach ${item.coach}`;
-            document.getElementById("panelBadge").innerText =
-                item.source === "Live" ? "Live Report" : "Estimated (Baseline)";
-
+            document.getElementById("panelBadge").innerText = item.source === "Live" ? "Live Report" : "Estimated (Baseline)";
             const statusEl = document.getElementById("panelStatus");
             statusEl.innerText = `${meta.label} (${item.score})`;
             statusEl.className = `text-sm font-bold ${meta.text}`;
-
             if (shouldReRender) renderTrainBar();
         }
 
-        // Submit vote to FastAPI (POST /report)
         async function submitVote(newLevel) {
             if (selectedCoachIndex === null) return;
             const trainId = document.getElementById("trainSelect").value;
             const coachNo = currentCoaches[selectedCoachIndex].coach;
-
             try {
                 const res = await fetch(`${API_BASE}/report`, {
                     method: "POST",
@@ -247,19 +295,78 @@
                         device_hash: getDeviceHash(),
                     }),
                 });
-
                 const data = await res.json();
-
                 if (!res.ok) {
-                    // Shows the 429 rate-limit message cleanly
                     showToast(data.detail || "Could not submit report", true);
                     return;
                 }
-
                 showToast(`Saved live report for Coach ${coachNo}!`);
-                await loadTrain(); // Re-fetch fresh time-decay scores from backend
-            } catch (err) {
-                showToast("Server error — is FastAPI running?", true);
+                await loadTrain();
+            } catch {
+                showToast("Server error — check API URL", true);
+            }
+        }
+
+        function schedulePostBoardingPrompt() {
+            const trainSelect = document.getElementById("trainSelect");
+            const trainName = trainSelect.options[trainSelect.selectedIndex].text;
+            const coachNo = selectedCoachIndex !== null ? currentCoaches[selectedCoachIndex].coach : 5;
+            const status = document.getElementById("trackStatus");
+            if (notifTimer) clearTimeout(notifTimer);
+            status.innerText = `Tracking ${trainName} — prompt in 5s (10 min in real life)...`;
+            notifTimer = setTimeout(() => {
+                document.getElementById("notifTitle").innerText = `${trainName} — Coach ${coachNo}: How was it?`;
+                document.getElementById("notifBanner").classList.remove("hidden");
+                status.innerText = "";
+            }, 5000);
+        }
+
+        function dismissNotif() { document.getElementById("notifBanner").classList.add("hidden"); }
+
+        async function submitQuickNotifVote(level) {
+            if (selectedCoachIndex === null) selectedCoachIndex = 4;
+            await submitVote(level);
+            dismissNotif();
+        }
+
+        // --- Admin Panel Logic ---
+        function getLevelBadge(level) {
+            if (level === 1) return `<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/20 text-emerald-400">Green: Seats</span>`;
+            if (level === 2) return `<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/20 text-amber-400">Yellow: Standing</span>`;
+            return `<span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-rose-500/20 text-rose-400">Red: Packed</span>`;
+        }
+
+        async function loadAdminReports() {
+            const tbody = document.getElementById("reportsBody");
+            try {
+                const res = await fetch(`${API_BASE}/admin/reports`);
+                if (!res.ok) throw new Error("Failed");
+                const rows = await res.json();
+                document.getElementById("statTotal").innerText = rows.length;
+                document.getElementById("statUsers").innerText = rows.filter(r => r.source === "user").length;
+                document.getElementById("statCv").innerText = rows.filter(r => r.source === "cv_cam").length;
+                document.getElementById("lastUpdated").innerText = `Updated: ${new Date().toLocaleTimeString()}`;
+
+                if (rows.length === 0) {
+                    tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-slate-400 text-xs">No reports submitted yet.</td></tr>`;
+                    return;
+                }
+                tbody.innerHTML = rows.map(r => `
+          <tr class="hover:bg-slate-700/30 transition">
+            <td class="py-3 px-4 text-slate-400 text-xs">#${r.id}</td>
+            <td class="py-3 px-4 font-semibold">${r.user_name}</td>
+            <td class="py-3 px-4 text-slate-300 font-mono text-xs">${r.contact}</td>
+            <td class="py-3 px-4 text-slate-300 text-xs">${r.train_id}</td>
+            <td class="py-3 px-4 font-bold">Coach ${r.coach_no}</td>
+            <td class="py-3 px-4">${getLevelBadge(r.level)}</td>
+            <td class="py-3 px-4">
+              <span class="text-xs px-2 py-0.5 rounded ${r.source === 'cv_cam' ? 'bg-purple-500/20 text-purple-300' : 'bg-blue-500/20 text-blue-300'}">${r.source}</span>
+            </td>
+            <td class="py-3 px-4 text-slate-400 text-xs">${r.timestamp}</td>
+          </tr>
+        `).join("");
+            } catch {
+                tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-rose-400 text-xs">Could not reach backend at ${API_BASE}/admin/reports.</td></tr>`;
             }
         }
 
