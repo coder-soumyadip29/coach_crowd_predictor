@@ -8,6 +8,9 @@ from scoring import compute_time_decay_score, score_to_level
 
 import math
 
+import os
+import httpx
+
 app = FastAPI(title="CoachCrowd API")
 @app.get("/admin/reports")
 def get_all_reports():
@@ -255,9 +258,7 @@ def get_nearest_stations(lat: float, lng: float, limit: int = 3):
     ranked.sort(key=lambda x: x["distance_km"])
     return ranked[:limit]
 
-    import os
-import httpx
-
+  
 RAILRADAR_API_KEY = os.getenv("RAILRADAR_API_KEY", "")
 RAILRADAR_BASE = "https://api.railradar.in/v1"
 
