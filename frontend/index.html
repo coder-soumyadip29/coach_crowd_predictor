@@ -454,20 +454,20 @@
                     throw new Error(err.detail || `HTTP ${res.status}`);
                 }
                 const data = await res.json();
-                const trains = data.trains || data.data || (Array.isArray(data) ? data : []);
+                const trains = data?.data?.trains || data?.trains || [];
 
                 if (!trains.length) {
                     list.innerHTML = `<p class="text-slate-400 text-[11px]">No trains found between ${from} and ${to}.</p>`;
                     return;
                 }
 
-                list.innerHTML = trains.slice(0, 8).map(t => `
+                list.innerHTML = trains.slice(0, 12).map(t => `
           <div class="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-2 flex justify-between items-center">
             <div>
-              <p class="font-semibold text-white text-[11px]">${t.train_number || t.number || ""} ${t.train_name || t.name || "Train"}</p>
-              <p class="text-[10px] text-slate-400">${t.departure_time || t.from_std || "--:--"} → ${t.arrival_time || t.to_sta || "--:--"}</p>
+              <p class="font-semibold text-white text-[11px]">${t.train?.number || ""} ${t.train?.name || "Train"}</p>
+              <p class="text-[10px] text-slate-400">${t.from?.departure || "--:--"} → ${t.to?.arrival || "--:--"} (${t.duration || "?"} min)</p>
             </div>
-            <span class="text-[10px] px-2 py-0.5 rounded bg-blue-500/20 text-blue-300">Live</span>
+            <span class="text-[10px] px-2 py-0.5 rounded bg-blue-500/20 text-blue-300">${t.train?.type || "Local"}</span>
           </div>
         `).join("");
             } catch (err) {
