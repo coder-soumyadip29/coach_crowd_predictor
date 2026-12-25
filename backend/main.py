@@ -221,16 +221,22 @@ def get_admin_reports():
 
 
 
+import json
+from pathlib import Path
+
+STATIONS_FILE = Path(__file__).parent / "stations.json"
+with open(STATIONS_FILE, "r", encoding="utf-8") as f:
+    RAW_STATIONS = json.load(f)
 
 STATIONS_COORDS = [
-    {"code": "SDAH", "name": "Sealdah",     "lat": 22.5675, "lng": 88.3708},
-    {"code": "DDJ",  "name": "Dum Dum Jn",  "lat": 22.6213, "lng": 88.3932},
-    {"code": "BLH",  "name": "Belgharia",   "lat": 22.6552, "lng": 88.3746},
-    {"code": "AGP",  "name": "Agarpara",    "lat": 22.6776, "lng": 88.3755},
-    {"code": "BP",   "name": "Barrackpore", "lat": 22.7604, "lng": 88.3701},
-    {"code": "NH",   "name": "Naihati Jn",  "lat": 22.8935, "lng": 88.4201},
-    {"code": "KPA",  "name": "Kanchrapara", "lat": 22.9429, "lng": 88.4357},
-    {"code": "RHA",  "name": "Ranaghat Jn", "lat": 23.1753, "lng": 88.5670},
+    {
+        "code": s["code"],
+        "name": s["name"],
+        "lat": s["coordinates"]["latitude"],
+        "lng": s["coordinates"]["longitude"],
+    }
+    for s in RAW_STATIONS
+    if s.get("coordinates") and s["coordinates"].get("latitude") is not None
 ]
 
 def haversine_km(lat1, lon1, lat2, lon2):
