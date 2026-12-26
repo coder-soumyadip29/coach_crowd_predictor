@@ -293,3 +293,23 @@ async def trains_between_stations(
         raise HTTPException(status_code=res.status_code, detail=res.text)
 
     return res.json()
+
+@app.get("/stations/search")
+def search_stations(q: str, limit: int = 10):
+    query = q.strip().lower()
+    if not query:
+        return []
+
+    starts_with = []
+    contains = []
+
+    for s in STATIONS_COORDS:
+        name_l = s["name"].lower()
+        code_l = s["code"].lower()
+        if name_l.startswith(query) or code_l.startswith(query):
+            starts_with.append({"code": s["code"], "name": s["name"]})
+        elif query in name_l or query in code_l:
+            contains.append({"code": s["code"], "name": s["name"]})
+
+    # Prioritize stations that start with the typed letter (e.g. "S" -> Sealdah first)
+    return (starts_with + contains)[:limit]

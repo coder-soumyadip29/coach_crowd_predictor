@@ -55,12 +55,23 @@
                 Search Upcoming Trains (Station Code)
             </label>
             <div class="grid grid-cols-2 gap-2 mb-2">
-                <input id="fromStation" type="text" placeholder="From (e.g. KPA)" value="KPA"
-                    class="bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-xs uppercase focus:outline-none focus:border-blue-500" />
-                <input id="toStation" type="text" placeholder="To (e.g. SDAH)" value="SDAH"
-                    class="bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-xs uppercase focus:outline-none focus:border-blue-500" />
-            </div>
-            <button onclick="searchTrainsBetween()"
+                <div class="relative">
+                    <input id="fromStation" type="text" autocomplete="off" placeholder="From (e.g. KPA)" value="KPA"
+                        oninput="showStationSuggestions(this, 'fromSuggestions')"
+                        class="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-xs uppercase focus:outline-none focus:border-blue-500" />
+                    <div id="fromSuggestions"
+                        class="hidden absolute z-20 w-full mt-1 bg-slate-800 border border-slate-600 rounded-lg max-h-48 overflow-y-auto shadow-lg">
+                    </div>
+                </div>
+                <div class="relative">
+                    <input id="toStation" type="text" autocomplete="off" placeholder="To (e.g. SDAH)" value="SDAH"
+                        oninput="showStationSuggestions(this, 'toSuggestions')"
+                        class="w-full bg-slate-800 border border-slate-600 rounded-lg px-3 py-2 text-xs uppercase focus:outline-none focus:border-blue-500" />
+                    <div id="toSuggestions"
+                        class="hidden absolute z-20 w-full mt-1 bg-slate-800 border border-slate-600 rounded-lg max-h-48 overflow-y-auto shadow-lg">
+                    </div>
+                </div>
+            </div><button onclick="searchTrainsBetween()"
                 class="w-full bg-indigo-600 hover:bg-indigo-500 active:scale-95 transition py-2 rounded-lg text-xs font-semibold">
                 🚆 Find Upcoming Trains
             </button>
@@ -474,6 +485,60 @@
                 list.innerHTML = `<p class="text-rose-400 text-[11px]">Error: ${err.message}</p>`;
             }
         }
+
+        let suggestTimer = null;
+
+        function showStationSuggestions(inputEl, dropdownId) {
+            const box = document.getElementById(dropdownId);
+            const q = inputEl.value.trim();
+
+            if (!q) {
+                box.classList.add("hidden");
+                box.innerHTML = "";
+                return;
+            }
+
+            clearTimeout(suggestTimer);
+            suggestTimer = setTimeout(async () => {
+                try {
+                    const res = await fetch(`${API_BASE}/stations/search?q=${encodeURIComponent(q)}&limit=8`);
+                    const stations = await res.json();
+
+                    if (!stations.length) {
+                        box.classList.add("hidden");
+                        return;
+                    }
+
+                    box.innerHTML = stations.map(s => `
+            <button type="button"
+              onclick="selectStation('${inputEl.id}', '${dropdownId}', '${s.code}')"
+              class="w-full text-left px-3 py-2 text-xs hover:bg-slate-700 border-b border-slate-700/50 last:border-0 flex justify-between items-center">
+              <span class="text-white truncate">${s.name}</span>
+              <span class="text-[10px] font-mono text-blue-300 ml-2">${s.code}</span>
+            </button>
+          `).join("");
+                    box.classList.remove("hidden");
+                } catch {
+                    box.classList.add("hidden");
+                }
+            }, 150); // 150ms debounce so typing stays smooth
+        }
+
+        function selectStation(inputId, dropdownId, code) {
+            document.getElementById(inputId).value = code;
+            document.getElementById(dropdownId).classList.add("hidden");
+        }
+
+        // Hide dropdown when clicking anywhere outside
+        document.addEventListener("click", (e) => {
+            if (!e.target.closest("#fromStation, #fromSuggestions")) {
+                document.getElementById("fromSuggestions")?.classList.add("hidden");
+            }
+            if (!e.target.closest("#toStation, #toSuggestions")) {
+                document.getElementById("toSuggestions")?.classList.add("hidden");
+            }
+        });
+
         // Initial load
         loadTrain();
     </script>
