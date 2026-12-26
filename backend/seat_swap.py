@@ -238,7 +238,7 @@ def accept_swap_request(request_id: int, data: SwapAcceptIn, background_tasks: B
     )
     return {"status": "accepted", "request": updated}
 
-    @router.get("/test-push/{train_number}")
+@router.get("/test-push/{train_number}")
 def test_push_delivery(train_number: str):
     train_no = train_number.strip().upper()
     if not VAPID_PUBLIC_KEY or not VAPID_PRIVATE_KEY:
