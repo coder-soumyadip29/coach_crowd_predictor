@@ -313,3 +313,29 @@ def search_stations(q: str, limit: int = 10):
 
     # Prioritize stations that start with the typed letter (e.g. "S" -> Sealdah first)
     return (starts_with + contains)[:limit]
+
+@app.get("/trains/{train_number}/status")
+async def get_train_live_status(train_number: str):
+    """
+    Fetches live running status / current station for a train via RailRadar.
+    """
+    if not RAILRADAR_API_KEY:
+        raise HTTPException(
+            status_code=503,
+            detail="RAILRADAR_API_KEY is not set in environment variables.",
+        )
+
+    url = f"{RAILRADAR_BASE}/trains/{train_number}/live"
+    headers = {"Authorization": f"Bearer {RAILRADAR_API_KEY}"}
+
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        res = await client.get(url, headers=headers)
+
+    if res.status_code != 200:
+        return {
+            "available": False,
+            "train_number": train_number,
+            "message": "Live station tracking not available right now (check schedule).",
+        }
+
+    return {"available": True, "train_number": train_number, "data": res.json()}
