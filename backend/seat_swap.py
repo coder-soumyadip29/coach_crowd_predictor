@@ -237,3 +237,38 @@ def accept_swap_request(request_id: int, data: SwapAcceptIn, background_tasks: B
         f"/?section=swap&train={updated['train_number']}",
     )
     return {"status": "accepted", "request": updated}
+
+    @router.get("/test-push/{train_number}")
+def test_push_delivery(train_number: str):
+    train_no = train_number.strip().upper()
+    if not VAPID_PUBLIC_KEY or not VAPID_PRIVATE_KEY:
+        return {"error": "VAPID_PUBLIC_KEY or VAPID_PRIVATE_KEY is missing in Render env"}
+
+    conn = get_connection()
+    rows = conn.execute(
+        "SELECT id, name, phone, push_subscription, expires_at FROM active_passengers WHERE train_number = ?",
+        (train_no,),
+    ).fetchall()
+    conn.close()
+
+    results = []
+    for r in rows:
+        if not r["push_subscription"]:
+            results.append({"phone": r["phone"], "status": "NO_SUBSCRIPTION_SAVED"})
+            continue
+        try:
+            webpush(
+                subscription_info=json.loads(r["push_subscription"]),
+                data=json.dumps({
+                    "title": f"Test Alert • Train {train_no}",
+                    "body": "If you see this, background push is working!",
+                    "url": f"/?section=swap&train={train_no}"
+                }),
+                vapid_private_key=VAPID_PRIVATE_KEY,
+                vapid_claims=VAPID_CLAIMS.copy(),
+            )
+            results.append({"phone": r["phone"], "status": "SENT_OK"})
+        except Exception as ex:
+            results.append({"phone": r["phone"], "status": "FAILED", "error": repr(ex)})
+
+    return {"train_number": train_no, "checked_in_count": len(rows), "results": results}
