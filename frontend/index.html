@@ -791,6 +791,7 @@
         // ==================== SEAT SWAP & BACKGROUND PUSH ====================
         let activeSwapTrain = "";
         let checkedInPassenger = null;
+        let swapPollInterval = null;
 
         function toggleSwapFee() {
             const isPaid = document.getElementById("reqSwapType").value === "PAID";
@@ -805,14 +806,26 @@
         }
 
         async function subscribeBackgroundPush() {
-            if (!("serviceWorker" in navigator) || !("PushManager" in window)) return null;
+            if (window.location.protocol === "file:") {
+                throw new Error("Push requires http://localhost or https:// (not file://)");
+            }
+            if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+                throw new Error("Browser does not support Web Push");
+            }
             const perm = await Notification.requestPermission();
-            if (perm !== "granted") return null;
+            if (perm !== "granted") {
+                throw new Error("Notification permission denied");
+            }
 
             const reg = await navigator.serviceWorker.register("./sw.js");
+            await navigator.serviceWorker.ready;
+
             const res = await fetch(`${API_BASE}/api/seat-swap/vapid-public-key`);
             const { publicKey } = await res.json();
-            if (!publicKey) return null;
+            if (!publicKey) throw new Error("VAPID_PUBLIC_KEY not set on Render");
+
+            const existing = await reg.pushManager.getSubscription();
+            if (existing) return existing.toJSON();
 
             const sub = await reg.pushManager.subscribe({
                 userVisibleOnly: true,
@@ -834,9 +847,9 @@
             const trainNo = document.getElementById("swapTrainInput").value.trim().toUpperCase();
             if (!trainNo) return;
             activeSwapTrain = trainNo;
+            localStorage.setItem("last_swap_train", trainNo);
             renderTrainQR(trainNo);
 
-            // Check if already checked in for this train
             const saved = localStorage.getItem(`swap_checkin_${trainNo}`);
             if (saved) {
                 checkedInPassenger = JSON.parse(saved);
@@ -851,7 +864,7 @@
                 const cData = await cRes.json();
                 document.getElementById("swapActiveCount").innerText =
                     `🟢 ${cData.active_count} passenger(s) checked in on Train ${trainNo}`;
-            } catch { }
+            } catch {}
         }
 
         async function handleMandatoryCheckIn(e) {
@@ -860,9 +873,16 @@
             if (!trainNo) return alert("Enter a train number above first.");
             activeSwapTrain = trainNo;
 
-            const pushSub = await subscribeBackgroundPush().catch(() => null);
-            const params = new URLSearchParams(window.location.search);
+            let pushSub = null;
+            let pushNote = "🔔 Background Push Active";
+            try {
+                pushSub = await subscribeBackgroundPush();
+            } catch (err) {
+                pushNote = `⚠️ Push off (${err.message})`;
+                console.warn("Push setup failed:", err);
+            }
 
+            const params = new URLSearchParams(window.location.search);
             const payload = {
                 train_number: trainNo,
                 name: document.getElementById("ciName").value.trim(),
@@ -884,7 +904,9 @@
 
             if (!res.ok) return alert("Check-in failed. Please verify your details.");
 
+            payload.pushNote = pushNote;
             checkedInPassenger = payload;
+            localStorage.setItem("last_swap_train", trainNo);
             localStorage.setItem(`swap_checkin_${trainNo}`, JSON.stringify(payload));
             unlockSwapDashboard();
             loadSwapTrain();
@@ -894,13 +916,19 @@
             document.getElementById("checkinGate").classList.add("hidden");
             document.getElementById("swapDashboard").classList.remove("hidden");
             document.getElementById("checkedInSummary").innerText =
-                `✅ Checked in: ${checkedInPassenger.name} (${checkedInPassenger.coach}-${checkedInPassenger.seat_no}, ${checkedInPassenger.berth_type})`;
+                `✅ ${checkedInPassenger.name} (${checkedInPassenger.coach}-${checkedInPassenger.seat_no}) • ${checkedInPassenger.pushNote || "Checked in"}`;
             fetchSwapRequests();
+
+            // Auto-refresh requests every 5 seconds so co-passengers see new requests live
+            if (swapPollInterval) clearInterval(swapPollInterval);
+            swapPollInterval = setInterval(fetchSwapRequests, 5000);
         }
 
         function resetCheckIn() {
             if (activeSwapTrain) localStorage.removeItem(`swap_checkin_${activeSwapTrain}`);
+            localStorage.removeItem("last_swap_train");
             checkedInPassenger = null;
+            if (swapPollInterval) { clearInterval(swapPollInterval); swapPollInterval = null; }
             document.getElementById("checkinGate").classList.remove("hidden");
             document.getElementById("swapDashboard").classList.add("hidden");
         }
@@ -951,10 +979,15 @@
                     return;
                 }
 
-                list.innerHTML = items.map(r => `
-                    <div class="bg-slate-900 border border-slate-700 rounded-xl p-3.5 flex flex-wrap justify-between items-center gap-3">
+                list.innerHTML = items.map(r => {
+                    const isMine = checkedInPassenger && r.requester_phone === checkedInPassenger.phone;
+                    return `
+                    <div class="bg-slate-900 border ${isMine ? 'border-blue-500/40' : 'border-slate-700'} rounded-xl p-3.5 flex flex-wrap justify-between items-center gap-3">
                         <div>
-                            <p class="font-bold text-white">${r.requester_name} <span class="text-blue-400">(${r.current_coach}-${r.current_seat})</span></p>
+                            <p class="font-bold text-white">
+                                ${r.requester_name} <span class="text-blue-400">(${r.current_coach}-${r.current_seat})</span>
+                                ${isMine ? '<span class="ml-1 text-[10px] px-2 py-0.5 rounded bg-blue-500/20 text-blue-300">Your Request</span>' : ''}
+                            </p>
                             <p class="text-slate-300 mt-0.5">
                                 Has: <b>${r.current_berth} (${r.current_class})</b> &rarr; Wants: <b>${r.desired_berth} (${r.desired_class})</b>
                             </p>
@@ -963,12 +996,13 @@
                             </p>
                             ${r.reason ? `<p class="text-[11px] text-slate-400 italic mt-1">"${r.reason}"</p>` : ""}
                         </div>
+                        ${isMine ? '' : `
                         <button onclick="acceptSwapRequest(${r.id})"
                             class="bg-emerald-600 hover:bg-emerald-500 px-3.5 py-2 rounded-lg font-semibold text-white transition">
                             Accept Swap
-                        </button>
+                        </button>`}
                     </div>
-                `).join("");
+                `}).join("");
             } catch {
                 list.innerHTML = `<p class="text-rose-400">Could not load requests.</p>`;
             }
@@ -1011,19 +1045,25 @@
             fetchSwapRequests();
         }
 
-        // Auto-open Seat Swap when scanned from a Train QR Code
+        // Auto-restore Seat Swap check-in on page load / refresh
         window.addEventListener("DOMContentLoaded", () => {
             const params = new URLSearchParams(window.location.search);
-            if (params.get("section") === "swap") {
+            const urlTrain = params.get("train");
+            const savedTrain = localStorage.getItem("last_swap_train");
+
+            if (params.get("section") === "swap" || urlTrain) {
                 switchView("swap");
-                const train = params.get("train");
-                if (train) {
-                    document.getElementById("swapTrainInput").value = train;
+                const t = urlTrain || savedTrain;
+                if (t) {
+                    document.getElementById("swapTrainInput").value = t;
                     loadSwapTrain();
                 }
+            } else if (savedTrain) {
+                // Pre-load saved train in background so clicking Seat Swap tab restores immediately
+                document.getElementById("swapTrainInput").value = savedTrain;
+                loadSwapTrain();
             }
         });
-
         // Initial load
         loadTrain();
     </script>
