@@ -86,6 +86,48 @@ def init_db():
         )
     """)
 
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS active_passengers (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            train_number TEXT NOT NULL,
+            name TEXT NOT NULL,
+            phone TEXT NOT NULL,
+            email TEXT,
+            coach TEXT NOT NULL,
+            seat_no TEXT NOT NULL,
+            travel_class TEXT NOT NULL,
+            berth_type TEXT NOT NULL,
+            push_subscription TEXT,
+            expires_at TEXT NOT NULL,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+            UNIQUE(train_number, phone)
+        )
+    """)
+
+    cursor.execute("""
+        CREATE TABLE IF NOT EXISTS seat_swap_requests (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            train_number TEXT NOT NULL,
+            requester_name TEXT NOT NULL,
+            requester_phone TEXT NOT NULL,
+            requester_email TEXT,
+            current_coach TEXT NOT NULL,
+            current_seat TEXT NOT NULL,
+            current_class TEXT NOT NULL,
+            current_berth TEXT NOT NULL,
+            desired_class TEXT NOT NULL,
+            desired_berth TEXT NOT NULL,
+            swap_type TEXT DEFAULT 'FREE',
+            compensation_amount INTEGER DEFAULT 0,
+            reason TEXT,
+            status TEXT DEFAULT 'OPEN',
+            acceptor_name TEXT,
+            acceptor_phone TEXT,
+            acceptor_seat TEXT,
+            created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+        )
+    """)
+
     try:
         cursor.execute("ALTER TABLE reports ADD COLUMN train_name TEXT")
     except sqlite3.OperationalError:

@@ -5,6 +5,7 @@ from pydantic import BaseModel, Field
 
 from database import get_connection, init_db
 from scoring import compute_time_decay_score, score_to_level
+from seat_swap import router as seat_swap_router
 
 import math
 
@@ -12,6 +13,7 @@ import os
 import httpx
 
 app = FastAPI(title="CoachCrowd API")
+
 @app.get("/admin/reports")
 def get_all_reports():
     conn = get_connection()
@@ -30,7 +32,7 @@ app.add_middleware(
 )
 
 init_db()
-
+app.include_router(seat_swap_router)
 class LoginIn(BaseModel):
     phone_or_email: str = Field(..., min_length=3)
     display_name: str = Field(..., min_length=1)

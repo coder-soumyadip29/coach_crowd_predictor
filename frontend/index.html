@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>CoachCrowd — Train Crowd Predictor & Admin</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 </head>
 
 <body class="bg-slate-900 text-white min-h-screen flex flex-col items-center p-4 font-sans">
@@ -18,6 +19,10 @@
             <p class="text-[11px] text-slate-400">Know where to stand before the train arrives</p>
         </div>
         <div class="flex gap-2">
+            <button id="tabSwap" onclick="switchView('swap')"
+                class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-700 text-slate-300 hover:bg-slate-600 transition">
+                🔄 Seat Swap
+            </button>
             <button id="tabUser" onclick="switchView('user')"
                 class="px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 text-white transition">
                 🚆 CoachCrowd
@@ -74,7 +79,7 @@
             </div>
             <button onclick="searchTrainsBetween()"
                 class="w-full bg-indigo-600 hover:bg-indigo-500 active:scale-95 transition py-2 rounded-lg text-xs font-semibold">
-                    🚆 Find Upcoming Trains
+                🚆 Find Upcoming Trains
             </button>
             <div id="trainsList" class="mt-2 space-y-1.5 max-h-40 overflow-y-auto text-xs"></div>
         </div>
@@ -160,7 +165,156 @@
             <p id="trackStatus" class="text-center text-[11px] text-slate-400 mt-2 h-4"></p>
         </div>
     </main>
+    <!-- ==================== VIEW 3: SEAT SWAP & QR CHECK-IN ==================== -->
+    <section id="swapView" class="w-full max-w-2xl hidden space-y-5">
 
+        <!-- Train Header & QR Code Card -->
+        <div
+            class="bg-slate-800 border border-slate-700 rounded-2xl p-5 shadow-xl flex flex-wrap justify-between items-center gap-4">
+            <div class="flex-1 min-w-[220px]">
+                <h2 class="text-lg font-bold text-blue-400">Train Seat / Berth Swap</h2>
+                <p class="text-xs text-slate-400 mt-0.5">
+                    Scan the train QR &amp; check in once. You will receive background alerts until destination even if
+                    you close the browser.
+                </p>
+                <div class="flex gap-2 mt-3">
+                    <input id="swapTrainInput" type="text" placeholder="Train No (e.g. 12301)"
+                        class="flex-1 bg-slate-900 border border-slate-600 rounded-xl px-3 py-2 text-xs uppercase focus:outline-none focus:border-blue-500" />
+                    <button onclick="loadSwapTrain()"
+                        class="bg-blue-600 hover:bg-blue-500 px-4 py-2 rounded-xl text-xs font-semibold transition">
+                        Load Train
+                    </button>
+                </div>
+                <p id="swapActiveCount" class="text-[11px] text-emerald-400 mt-2 h-4"></p>
+            </div>
+            <div class="bg-white p-2 rounded-xl text-center">
+                <div id="trainQrBox"></div>
+                <p id="trainQrText" class="text-[10px] font-bold text-slate-900 mt-1">Enter Train No</p>
+            </div>
+        </div>
+
+        <!-- STEP 1: MANDATORY PRE-ENTRY CHECK-IN GATE -->
+        <div id="checkinGate" class="bg-slate-800 border border-amber-500/40 rounded-2xl p-5 shadow-xl">
+            <div class="flex justify-between items-center mb-3">
+                <div>
+                    <h3 class="text-sm font-bold text-amber-400">Step 1: Mandatory Train Check-In</h3>
+                    <p class="text-[11px] text-slate-400">Required to enable background notifications &amp; view/post
+                        swap requests.</p>
+                </div>
+            </div>
+            <form onsubmit="handleMandatoryCheckIn(event)" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <input id="ciName" required placeholder="Your Full Name *"
+                    class="bg-slate-900 border border-slate-600 rounded-xl px-3 py-2.5 focus:outline-none focus:border-blue-500" />
+                <input id="ciPhone" required placeholder="Phone / WhatsApp (10 digits) *"
+                    class="bg-slate-900 border border-slate-600 rounded-xl px-3 py-2.5 focus:outline-none focus:border-blue-500" />
+                <input id="ciEmail" type="email" placeholder="Email (optional)"
+                    class="bg-slate-900 border border-slate-600 rounded-xl px-3 py-2.5 focus:outline-none focus:border-blue-500" />
+                <div class="grid grid-cols-2 gap-2">
+                    <input id="ciCoach" required placeholder="Coach (S4/B2) *"
+                        class="bg-slate-900 border border-slate-600 rounded-xl px-3 py-2.5 uppercase focus:outline-none focus:border-blue-500" />
+                    <input id="ciSeat" required placeholder="Seat No (32) *"
+                        class="bg-slate-900 border border-slate-600 rounded-xl px-3 py-2.5 uppercase focus:outline-none focus:border-blue-500" />
+                </div>
+                <select id="ciClass"
+                    class="bg-slate-900 border border-slate-600 rounded-xl px-3 py-2.5 focus:outline-none focus:border-blue-500">
+                    <option>Sleeper (SL)</option>
+                    <option>3AC</option>
+                    <option>2AC</option>
+                    <option>1AC / Business</option>
+                    <option>Chair Car (CC)</option>
+                </select>
+                <select id="ciBerth"
+                    class="bg-slate-900 border border-slate-600 rounded-xl px-3 py-2.5 focus:outline-none focus:border-blue-500">
+                    <option>Upper Berth</option>
+                    <option>Middle Berth</option>
+                    <option>Lower Berth</option>
+                    <option>Side Upper</option>
+                    <option>Side Lower</option>
+                    <option>Window Seat</option>
+                </select>
+                <button type="submit"
+                    class="sm:col-span-2 bg-emerald-600 hover:bg-emerald-500 active:scale-[0.99] transition py-2.5 rounded-xl font-semibold text-white">
+                    ✅ Check In &amp; Enable Background Alerts
+                </button>
+            </form>
+        </div>
+
+        <!-- STEP 2: SWAP DASHBOARD (UNLOCKED AFTER CHECK-IN) -->
+        <div id="swapDashboard" class="hidden space-y-5">
+            <!-- Checked-In Badge -->
+            <div
+                class="bg-emerald-500/10 border border-emerald-500/30 rounded-xl px-4 py-2.5 flex justify-between items-center text-xs">
+                <span id="checkedInSummary" class="text-emerald-300 font-medium">Checked in</span>
+                <button onclick="resetCheckIn()" class="text-slate-400 hover:text-white underline text-[11px]">Change
+                    Details</button>
+            </div>
+
+            <!-- Post a Swap Request -->
+            <form onsubmit="submitSwapRequest(event)"
+                class="bg-slate-800 border border-slate-700 rounded-2xl p-5 shadow-xl space-y-3 text-xs">
+                <h3 class="text-sm font-bold text-white">Post a Seat Swap Request</h3>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="text-[11px] text-slate-400 block mb-1">Desired Class</label>
+                        <select id="reqDesClass"
+                            class="w-full bg-slate-900 border border-slate-600 rounded-xl px-3 py-2.5">
+                            <option>Sleeper (SL)</option>
+                            <option>3AC</option>
+                            <option>2AC</option>
+                            <option>1AC / Business</option>
+                            <option>Chair Car (CC)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-[11px] text-slate-400 block mb-1">Desired Berth / Seat</label>
+                        <select id="reqDesBerth"
+                            class="w-full bg-slate-900 border border-slate-600 rounded-xl px-3 py-2.5">
+                            <option>Lower Berth</option>
+                            <option>Side Lower</option>
+                            <option>Middle Berth</option>
+                            <option>Upper Berth</option>
+                            <option>Window Seat</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-[11px] text-slate-400 block mb-1">Swap Type</label>
+                        <select id="reqSwapType" onchange="toggleSwapFee()"
+                            class="w-full bg-slate-900 border border-slate-600 rounded-xl px-3 py-2.5">
+                            <option value="FREE">Free Mutual Swap</option>
+                            <option value="PAID">Paid Exchange (Extra ₹)</option>
+                        </select>
+                    </div>
+                    <div id="reqAmountWrap" class="hidden">
+                        <label class="text-[11px] text-slate-400 block mb-1">Extra Amount (₹)</label>
+                        <input id="reqAmount" type="number" min="0" value="0"
+                            class="w-full bg-slate-900 border border-slate-600 rounded-xl px-3 py-2.5" />
+                    </div>
+                </div>
+                <textarea id="reqReason" rows="2" placeholder="Reason (e.g., Elderly grandfather needs lower berth)"
+                    class="w-full bg-slate-900 border border-slate-600 rounded-xl px-3 py-2"></textarea>
+                <button type="submit"
+                    class="w-full bg-blue-600 hover:bg-blue-500 active:scale-[0.99] transition py-2.5 rounded-xl font-semibold text-white">
+                    📢 Broadcast Request to Everyone on This Train
+                </button>
+            </form>
+
+            <!-- Instant Contact Card (Revealed after accepting a swap) -->
+            <div id="swapContactBox" class="hidden bg-emerald-950/70 border border-emerald-500 rounded-2xl p-4 text-xs">
+            </div>
+
+            <!-- Active Requests Feed -->
+            <div class="bg-slate-800 border border-slate-700 rounded-2xl p-5 shadow-xl">
+                <div class="flex justify-between items-center mb-3">
+                    <h3 class="text-sm font-bold text-white">Live Swap Requests on This Train</h3>
+                    <button onclick="fetchSwapRequests()"
+                        class="text-[11px] text-blue-400 hover:underline">Refresh</button>
+                </div>
+                <div id="swapRequestsList" class="space-y-2.5 text-xs">
+                    <p class="text-slate-400">Load a train to view requests.</p>
+                </div>
+            </div>
+        </div>
+    </section>
     <!-- ==================== VIEW 2: ADMIN PANEL ==================== -->
     <section id="adminView" class="w-full max-w-5xl hidden">
         <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
@@ -253,25 +407,22 @@
 
         // --- View Switcher ---
         function switchView(view) {
-            const userView = document.getElementById("userView");
-            const adminView = document.getElementById("adminView");
-            const tabUser = document.getElementById("tabUser");
-            const tabAdmin = document.getElementById("tabAdmin");
+            const views = { user: "userView", admin: "adminView", swap: "swapView" };
+            const tabs = { user: "tabUser", admin: "tabAdmin", swap: "tabSwap" };
+
+            Object.keys(views).forEach(k => {
+                document.getElementById(views[k]).classList.toggle("hidden", k !== view);
+                document.getElementById(tabs[k]).className = k === view
+                    ? "px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 text-white transition"
+                    : "px-4 py-2 rounded-xl text-xs font-semibold bg-slate-700 text-slate-300 hover:bg-slate-600 transition";
+            });
 
             if (view === "admin") {
-                userView.classList.add("hidden");
-                adminView.classList.remove("hidden");
-                tabAdmin.className = "px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 text-white transition";
-                tabUser.className = "px-4 py-2 rounded-xl text-xs font-semibold bg-slate-700 text-slate-300 hover:bg-slate-600 transition";
                 loadAdminReports();
                 if (!adminInterval) adminInterval = setInterval(loadAdminReports, 5000);
             } else {
-                adminView.classList.add("hidden");
-                userView.classList.remove("hidden");
-                tabUser.className = "px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 text-white transition";
-                tabAdmin.className = "px-4 py-2 rounded-xl text-xs font-semibold bg-slate-700 text-slate-300 hover:bg-slate-600 transition";
                 if (adminInterval) { clearInterval(adminInterval); adminInterval = null; }
-                loadTrain();
+                if (view === "user") loadTrain();
             }
         }
 
@@ -634,6 +785,242 @@
             }
             if (!e.target.closest("#toStation, #toSuggestions")) {
                 document.getElementById("toSuggestions")?.classList.add("hidden");
+            }
+        });
+
+        // ==================== SEAT SWAP & BACKGROUND PUSH ====================
+        let activeSwapTrain = "";
+        let checkedInPassenger = null;
+
+        function toggleSwapFee() {
+            const isPaid = document.getElementById("reqSwapType").value === "PAID";
+            document.getElementById("reqAmountWrap").classList.toggle("hidden", !isPaid);
+        }
+
+        function urlBase64ToUint8Array(base64String) {
+            const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+            const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+            const raw = atob(base64);
+            return Uint8Array.from([...raw].map(c => c.charCodeAt(0)));
+        }
+
+        async function subscribeBackgroundPush() {
+            if (!("serviceWorker" in navigator) || !("PushManager" in window)) return null;
+            const perm = await Notification.requestPermission();
+            if (perm !== "granted") return null;
+
+            const reg = await navigator.serviceWorker.register("./sw.js");
+            const res = await fetch(`${API_BASE}/api/seat-swap/vapid-public-key`);
+            const { publicKey } = await res.json();
+            if (!publicKey) return null;
+
+            const sub = await reg.pushManager.subscribe({
+                userVisibleOnly: true,
+                applicationServerKey: urlBase64ToUint8Array(publicKey)
+            });
+            return sub.toJSON();
+        }
+
+        function renderTrainQR(trainNo) {
+            const box = document.getElementById("trainQrBox");
+            box.innerHTML = "";
+            const eta = new Date(Date.now() + 18 * 3600 * 1000).toISOString().slice(0, 19);
+            const qrUrl = `${window.location.origin}${window.location.pathname}?section=swap&train=${encodeURIComponent(trainNo)}&eta=${encodeURIComponent(eta)}`;
+            new QRCode(box, { text: qrUrl, width: 96, height: 96 });
+            document.getElementById("trainQrText").innerText = `Train ${trainNo}`;
+        }
+
+        async function loadSwapTrain() {
+            const trainNo = document.getElementById("swapTrainInput").value.trim().toUpperCase();
+            if (!trainNo) return;
+            activeSwapTrain = trainNo;
+            renderTrainQR(trainNo);
+
+            // Check if already checked in for this train
+            const saved = localStorage.getItem(`swap_checkin_${trainNo}`);
+            if (saved) {
+                checkedInPassenger = JSON.parse(saved);
+                unlockSwapDashboard();
+            } else {
+                document.getElementById("checkinGate").classList.remove("hidden");
+                document.getElementById("swapDashboard").classList.add("hidden");
+            }
+
+            try {
+                const cRes = await fetch(`${API_BASE}/api/seat-swap/passengers/${trainNo}/count`);
+                const cData = await cRes.json();
+                document.getElementById("swapActiveCount").innerText =
+                    `🟢 ${cData.active_count} passenger(s) checked in on Train ${trainNo}`;
+            } catch { }
+        }
+
+        async function handleMandatoryCheckIn(e) {
+            e.preventDefault();
+            const trainNo = document.getElementById("swapTrainInput").value.trim().toUpperCase();
+            if (!trainNo) return alert("Enter a train number above first.");
+            activeSwapTrain = trainNo;
+
+            const pushSub = await subscribeBackgroundPush().catch(() => null);
+            const params = new URLSearchParams(window.location.search);
+
+            const payload = {
+                train_number: trainNo,
+                name: document.getElementById("ciName").value.trim(),
+                phone: document.getElementById("ciPhone").value.trim(),
+                email: document.getElementById("ciEmail").value.trim(),
+                coach: document.getElementById("ciCoach").value.trim().toUpperCase(),
+                seat_no: document.getElementById("ciSeat").value.trim().toUpperCase(),
+                travel_class: document.getElementById("ciClass").value,
+                berth_type: document.getElementById("ciBerth").value,
+                push_subscription: pushSub,
+                destination_eta: params.get("eta")
+            };
+
+            const res = await fetch(`${API_BASE}/api/seat-swap/checkin`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(payload)
+            });
+
+            if (!res.ok) return alert("Check-in failed. Please verify your details.");
+
+            checkedInPassenger = payload;
+            localStorage.setItem(`swap_checkin_${trainNo}`, JSON.stringify(payload));
+            unlockSwapDashboard();
+            loadSwapTrain();
+        }
+
+        function unlockSwapDashboard() {
+            document.getElementById("checkinGate").classList.add("hidden");
+            document.getElementById("swapDashboard").classList.remove("hidden");
+            document.getElementById("checkedInSummary").innerText =
+                `✅ Checked in: ${checkedInPassenger.name} (${checkedInPassenger.coach}-${checkedInPassenger.seat_no}, ${checkedInPassenger.berth_type})`;
+            fetchSwapRequests();
+        }
+
+        function resetCheckIn() {
+            if (activeSwapTrain) localStorage.removeItem(`swap_checkin_${activeSwapTrain}`);
+            checkedInPassenger = null;
+            document.getElementById("checkinGate").classList.remove("hidden");
+            document.getElementById("swapDashboard").classList.add("hidden");
+        }
+
+        async function submitSwapRequest(e) {
+            e.preventDefault();
+            if (!checkedInPassenger) return alert("Please check in first.");
+
+            const body = {
+                train_number: activeSwapTrain,
+                requester_name: checkedInPassenger.name,
+                requester_phone: checkedInPassenger.phone,
+                requester_email: checkedInPassenger.email,
+                current_coach: checkedInPassenger.coach,
+                current_seat: checkedInPassenger.seat_no,
+                current_class: checkedInPassenger.travel_class,
+                current_berth: checkedInPassenger.berth_type,
+                desired_class: document.getElementById("reqDesClass").value,
+                desired_berth: document.getElementById("reqDesBerth").value,
+                swap_type: document.getElementById("reqSwapType").value,
+                compensation_amount: parseInt(document.getElementById("reqAmount").value || "0", 10),
+                reason: document.getElementById("reqReason").value.trim()
+            };
+
+            const res = await fetch(`${API_BASE}/api/seat-swap/request`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(body)
+            });
+
+            if (res.ok) {
+                document.getElementById("reqReason").value = "";
+                fetchSwapRequests();
+                alert(`Broadcast sent to all checked-in passengers on Train ${activeSwapTrain}!`);
+            }
+        }
+
+        async function fetchSwapRequests() {
+            if (!activeSwapTrain) return;
+            const list = document.getElementById("swapRequestsList");
+            try {
+                const res = await fetch(`${API_BASE}/api/seat-swap/requests/${activeSwapTrain}`);
+                const data = await res.json();
+                const items = data.requests || [];
+
+                if (!items.length) {
+                    list.innerHTML = `<p class="text-slate-400">No open swap requests on Train ${activeSwapTrain} right now.</p>`;
+                    return;
+                }
+
+                list.innerHTML = items.map(r => `
+                    <div class="bg-slate-900 border border-slate-700 rounded-xl p-3.5 flex flex-wrap justify-between items-center gap-3">
+                        <div>
+                            <p class="font-bold text-white">${r.requester_name} <span class="text-blue-400">(${r.current_coach}-${r.current_seat})</span></p>
+                            <p class="text-slate-300 mt-0.5">
+                                Has: <b>${r.current_berth} (${r.current_class})</b> &rarr; Wants: <b>${r.desired_berth} (${r.desired_class})</b>
+                            </p>
+                            <p class="text-[11px] mt-1 ${r.swap_type === 'PAID' ? 'text-amber-400' : 'text-emerald-400'}">
+                                ${r.swap_type === 'PAID' ? `💰 Paid Exchange: ₹${r.compensation_amount}` : '🤝 Free Mutual Swap'}
+                            </p>
+                            ${r.reason ? `<p class="text-[11px] text-slate-400 italic mt-1">"${r.reason}"</p>` : ""}
+                        </div>
+                        <button onclick="acceptSwapRequest(${r.id})"
+                            class="bg-emerald-600 hover:bg-emerald-500 px-3.5 py-2 rounded-lg font-semibold text-white transition">
+                            Accept Swap
+                        </button>
+                    </div>
+                `).join("");
+            } catch {
+                list.innerHTML = `<p class="text-rose-400">Could not load requests.</p>`;
+            }
+        }
+
+        async function acceptSwapRequest(requestId) {
+            if (!checkedInPassenger) return alert("Check in first.");
+            const res = await fetch(`${API_BASE}/api/seat-swap/accept/${requestId}`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    acceptor_name: checkedInPassenger.name,
+                    acceptor_phone: checkedInPassenger.phone,
+                    acceptor_seat: `${checkedInPassenger.coach}-${checkedInPassenger.seat_no}`
+                })
+            });
+
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({}));
+                return alert(err.detail || "Could not accept request.");
+            }
+
+            const { request } = await res.json();
+            const digits = request.requester_phone.replace(/\D/g, "");
+            const waPhone = digits.length === 10 ? `91${digits}` : digits;
+            const waMsg = encodeURIComponent(
+                `Hi ${request.requester_name}, I accepted your seat swap on Train ${request.train_number}. My seat is ${checkedInPassenger.coach}-${checkedInPassenger.seat_no}.`
+            );
+
+            const box = document.getElementById("swapContactBox");
+            box.classList.remove("hidden");
+            box.innerHTML = `
+                <p class="font-bold text-emerald-300 text-sm">Swap Confirmed with ${request.requester_name}!</p>
+                <p class="text-slate-200 mt-1">Seat: ${request.current_coach}-${request.current_seat} (${request.current_berth}) • Phone: ${request.requester_phone}</p>
+                <div class="flex gap-2 mt-3">
+                    <a href="tel:${digits}" class="bg-blue-600 hover:bg-blue-500 px-4 py-2 rounded-lg font-semibold text-white">📞 Call Now</a>
+                    <a href="https://wa.me/${waPhone}?text=${waMsg}" target="_blank" class="bg-emerald-600 hover:bg-emerald-500 px-4 py-2 rounded-lg font-semibold text-white">💬 WhatsApp</a>
+                </div>
+            `;
+            fetchSwapRequests();
+        }
+
+        // Auto-open Seat Swap when scanned from a Train QR Code
+        window.addEventListener("DOMContentLoaded", () => {
+            const params = new URLSearchParams(window.location.search);
+            if (params.get("section") === "swap") {
+                switchView("swap");
+                const train = params.get("train");
+                if (train) {
+                    document.getElementById("swapTrainInput").value = train;
+                    loadSwapTrain();
+                }
             }
         });
 
