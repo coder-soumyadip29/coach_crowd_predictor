@@ -42,6 +42,7 @@ class ReportIn(BaseModel):
     source: str = Field(default="user", pattern="^(user|cv_cam)$")
     device_hash: str
     user_id: int | None = None
+    train_name: str | None = None
 
 @app.post("/auth/login")
 def login_user(payload: LoginIn):
@@ -88,10 +89,10 @@ def submit_report(report: ReportIn):
 
     cursor.execute(
         """
-        INSERT INTO reports (train_id, coach_no, level, source, device_hash, user_id)
-        VALUES (?, ?, ?, ?, ?, ?)
+        INSERT INTO reports (train_id, coach_no, level, source, device_hash, user_id, train_name)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
         """,
-        (report.train_id, report.coach_no, report.level, report.source, report.device_hash, report.user_id),
+        (report.train_id, report.coach_no, report.level, report.source, report.device_hash, report.user_id, report.train_name),
     )
     conn.commit()
     conn.close()
@@ -104,14 +105,13 @@ def predict_train(train_id: str):
 
     cursor.execute("SELECT * FROM trains WHERE train_id = ?", (train_id,))
     train = cursor.fetchone()
-    if not train:
-        conn.close()
-        raise HTTPException(status_code=404, detail="Train not found")
+    coach_count = train["coach_count"] if train else 12
+    route_name = train["route_name"] if train else f"Train {train_id}"
 
     today = datetime.now().weekday()
     result = []
 
-    for coach_no in range(1, train["coach_count"] + 1):
+    for coach_no in range(1, coach_count + 1):
         # 1. Fetch recent reports for Layer 2
         cursor.execute(
             "SELECT level, timestamp FROM reports WHERE train_id = ? AND coach_no = ?",
@@ -144,7 +144,7 @@ def predict_train(train_id: str):
         })
 
     conn.close()
-    return {"train_id": train_id, "route_name": train["route_name"], "coaches": result}
+    return {"train_id": train_id, "route_name": route_name, "coaches": result}
 
 @app.get("/trains")
 def list_trains(query: str | None = None):

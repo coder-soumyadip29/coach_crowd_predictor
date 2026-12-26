@@ -55,6 +55,7 @@ def init_db():
             timestamp DATETIME DEFAULT CURRENT_TIMESTAMP,
             device_hash TEXT NOT NULL,
             user_id INTEGER,
+            train_name TEXT,
             FOREIGN KEY (train_id) REFERENCES trains(train_id),
             FOREIGN KEY (user_id) REFERENCES users(user_id)
         )
@@ -84,6 +85,11 @@ def init_db():
             FOREIGN KEY (train_id) REFERENCES trains(train_id)
         )
     """)
+
+    try:
+        cursor.execute("ALTER TABLE reports ADD COLUMN train_name TEXT")
+    except sqlite3.OperationalError:
+        pass
 
     conn.commit()
     conn.close()

@@ -206,7 +206,7 @@
                             <th class="py-3 px-4">Coach</th>
                             <th class="py-3 px-4">Status</th>
                             <th class="py-3 px-4">Source</th>
-                            <th class="py-3 px-4">Timestamp (UTC)</th>
+                            <th class="py-3 px-4">Timestamp (IST)</th>
                         </tr>
                     </thead>
                     <tbody id="reportsBody" class="divide-y divide-slate-700/60">
@@ -342,7 +342,9 @@
 
         async function submitVote(newLevel) {
             if (selectedCoachIndex === null) return;
-            const trainId = document.getElementById("trainSelect").value;
+            const trainSelect = document.getElementById("trainSelect");
+            const trainId = trainSelect.value;
+            const trainName = trainSelect.options[trainSelect.selectedIndex]?.text || trainId;
             const coachNo = currentCoaches[selectedCoachIndex].coach;
             try {
                 const res = await fetch(`${API_BASE}/report`, {
@@ -350,6 +352,7 @@
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
                         train_id: trainId,
+                        train_name: trainName,
                         coach_no: coachNo,
                         level: newLevel,
                         source: "user",
@@ -417,13 +420,13 @@
             <td class="py-3 px-4 text-slate-400 text-xs">#${r.id}</td>
             <td class="py-3 px-4 font-semibold">${r.user_name}</td>
             <td class="py-3 px-4 text-slate-300 font-mono text-xs">${r.contact}</td>
-            <td class="py-3 px-4 text-slate-300 text-xs">${r.train_id}</td>
+            <td class="py-3 px-4 text-slate-300 text-xs">${r.train_name || r.train_id}</td>
             <td class="py-3 px-4 font-bold">Coach ${r.coach_no}</td>
             <td class="py-3 px-4">${getLevelBadge(r.level)}</td>
             <td class="py-3 px-4">
               <span class="text-xs px-2 py-0.5 rounded ${r.source === 'cv_cam' ? 'bg-purple-500/20 text-purple-300' : 'bg-blue-500/20 text-blue-300'}">${r.source}</span>
             </td>
-            <td class="py-3 px-4 text-slate-400 text-xs">${r.timestamp}</td>
+            <td class="py-3 px-4 text-slate-400 text-xs">${new Date(r.timestamp.replace(" ", "T") + "Z").toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}</td>
           </tr>
         `).join("");
             } catch {
