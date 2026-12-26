@@ -4,7 +4,7 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>CoachCrowd — Train Crowd Predictor & Admin</title>
+    <title>CoachCrowd — Train Crowd Predictor & Seat Swap</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 </head>
@@ -16,16 +16,16 @@
         class="w-full max-w-5xl flex flex-wrap justify-between items-center gap-3 mb-6 bg-slate-800/80 border border-slate-700 px-4 py-3 rounded-2xl">
         <div>
             <h1 class="text-xl font-bold tracking-tight text-blue-400">CoachCrowd</h1>
-            <p class="text-[11px] text-slate-400">Know where to stand before the train arrives</p>
+            <p class="text-[11px] text-slate-400">Know where to stand &amp; swap seats seamlessly</p>
         </div>
-        <div class="flex gap-2">
-            <button id="tabSwap" onclick="switchView('swap')"
-                class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-700 text-slate-300 hover:bg-slate-600 transition">
-                🔄 Seat Swap
-            </button>
+        <div class="flex flex-wrap gap-2">
             <button id="tabUser" onclick="switchView('user')"
                 class="px-4 py-2 rounded-xl text-xs font-semibold bg-blue-600 text-white transition">
                 🚆 CoachCrowd
+            </button>
+            <button id="tabSwap" onclick="switchView('swap')"
+                class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-700 text-slate-300 hover:bg-slate-600 transition">
+                🔄 Seat Swap
             </button>
             <button id="tabAdmin" onclick="switchView('admin')"
                 class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-700 text-slate-300 hover:bg-slate-600 transition">
@@ -54,6 +54,7 @@
             </button>
             <p id="nearestStationResult" class="text-center text-[11px] text-emerald-400 mt-1.5 h-4"></p>
         </div>
+
         <!-- From / To Train Search (RailRadar) -->
         <div class="mb-5 p-3 bg-slate-900 rounded-xl border border-slate-700">
             <label class="block text-[11px] uppercase tracking-wider text-slate-400 mb-2">
@@ -83,6 +84,7 @@
             </button>
             <div id="trainsList" class="mt-2 space-y-1.5 max-h-40 overflow-y-auto text-xs"></div>
         </div>
+
         <!-- Selected Train Live Details & Coach Summary -->
         <div id="selectedTrainDetails" class="hidden mb-4 p-3 bg-slate-900 rounded-xl border border-indigo-500/40">
             <div class="flex justify-between items-start gap-2">
@@ -106,6 +108,7 @@
                 </div>
             </div>
         </div>
+
         <!-- Legend -->
         <div class="flex justify-between text-xs mb-3 px-1">
             <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-emerald-500"></span>
@@ -165,7 +168,8 @@
             <p id="trackStatus" class="text-center text-[11px] text-slate-400 mt-2 h-4"></p>
         </div>
     </main>
-    <!-- ==================== VIEW 3: SEAT SWAP & QR CHECK-IN ==================== -->
+
+    <!-- ==================== VIEW 2: SEAT SWAP & QR CHECK-IN ==================== -->
     <section id="swapView" class="w-full max-w-2xl hidden space-y-5">
 
         <!-- Train Header & QR Code Card -->
@@ -315,7 +319,8 @@
             </div>
         </div>
     </section>
-    <!-- ==================== VIEW 2: ADMIN PANEL ==================== -->
+
+    <!-- ==================== VIEW 3: ADMIN PANEL ==================== -->
     <section id="adminView" class="w-full max-w-5xl hidden">
         <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
             <div>
@@ -396,8 +401,6 @@
     </div>
 
     <script>
-        // Change this to your live Render URL after deploying backend
-
         const API_BASE = "https://coach-crowd-predictor.onrender.com";
 
         let currentCoaches = [];
@@ -407,8 +410,8 @@
 
         // --- View Switcher ---
         function switchView(view) {
-            const views = { user: "userView", admin: "adminView", swap: "swapView" };
-            const tabs = { user: "tabUser", admin: "tabAdmin", swap: "tabSwap" };
+            const views = { user: "userView", swap: "swapView", admin: "adminView" };
+            const tabs = { user: "tabUser", swap: "tabSwap", admin: "tabAdmin" };
 
             Object.keys(views).forEach(k => {
                 document.getElementById(views[k]).classList.toggle("hidden", k !== view);
@@ -584,12 +587,11 @@
                 tbody.innerHTML = `<tr><td colspan="8" class="py-8 text-center text-rose-400 text-xs">Could not reach backend at ${API_BASE}/admin/reports.</td></tr>`;
             }
         }
+
         function findNearestStation() {
             const out = document.getElementById("nearestStationResult");
             if (!navigator.geolocation) {
                 out.innerText = "Geolocation not supported by your browser.";
-                const fromInput = document.getElementById("fromStation");
-                if (fromInput && data[0].code) fromInput.value = data[0].code;
                 return;
             }
             out.innerText = "Detecting your location...";
@@ -604,6 +606,8 @@
                         const data = await res.json();
                         if (data.length > 0) {
                             out.innerText = `Nearest: ${data[0].name} (${data[0].distance_km} km away)`;
+                            const fromInput = document.getElementById("fromStation");
+                            if (fromInput && data[0].code) fromInput.value = data[0].code;
                         } else {
                             out.innerText = "No stations found.";
                         }
@@ -623,6 +627,7 @@
                 { enableHighAccuracy: false, timeout: 6000, maximumAge: 60000 }
             );
         }
+
         async function searchTrainsBetween() {
             const from = document.getElementById("fromStation").value.trim().toUpperCase();
             const to = document.getElementById("toStation").value.trim().toUpperCase();
@@ -674,7 +679,6 @@
         }
 
         async function selectSearchTrain(num, name, type, dep, arr, dur) {
-            // 1. Add to (or select in) the top "SELECT TRAIN" dropdown
             const dropdown = document.getElementById("trainSelect");
             if (dropdown) {
                 let opt = Array.from(dropdown.options).find(o => o.value === num);
@@ -685,11 +689,9 @@
                     dropdown.prepend(opt);
                 }
                 dropdown.value = num;
-                // Trigger your existing change handler so the 12-coach grid & voting use this train
                 dropdown.dispatchEvent(new Event("change"));
             }
 
-            // 2. Show & populate the Selected Train Details card
             const card = document.getElementById("selectedTrainDetails");
             card.classList.remove("hidden");
             document.getElementById("stdTrainTitle").innerText = `${num} ${name}`;
@@ -699,7 +701,6 @@
             const liveEl = document.getElementById("stdLiveStation");
             liveEl.innerText = "📍 Checking current station...";
 
-            // 3. Load coach crowd summary (Free / Standing / Packed) from your backend
             try {
                 const pRes = await fetch(`${API_BASE}/predict/${num}`);
                 if (pRes.ok) {
@@ -714,11 +715,8 @@
                     document.getElementById("stdStandingCount").innerText = standing;
                     document.getElementById("stdPackedCount").innerText = packed;
                 }
-            } catch {
-                // Keep 0s if this train has no prediction data yet
-            }
+            } catch { }
 
-            // 4. Load live current station from RailRadar proxy
             try {
                 const sRes = await fetch(`${API_BASE}/trains/${num}/status`);
                 const sData = await sRes.json();
@@ -770,7 +768,7 @@
                 } catch {
                     box.classList.add("hidden");
                 }
-            }, 150); // 150ms debounce so typing stays smooth
+            }, 150);
         }
 
         function selectStation(inputId, dropdownId, code) {
@@ -778,7 +776,6 @@
             document.getElementById(dropdownId).classList.add("hidden");
         }
 
-        // Hide dropdown when clicking anywhere outside
         document.addEventListener("click", (e) => {
             if (!e.target.closest("#fromStation, #fromSuggestions")) {
                 document.getElementById("fromSuggestions")?.classList.add("hidden");
@@ -807,7 +804,7 @@
 
         async function subscribeBackgroundPush() {
             if (window.location.protocol === "file:") {
-                throw new Error("Push requires http://localhost or https:// (not file://)");
+                throw new Error("Push requires http://localhost or https://");
             }
             if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
                 throw new Error("Browser does not support Web Push");
@@ -864,7 +861,7 @@
                 const cData = await cRes.json();
                 document.getElementById("swapActiveCount").innerText =
                     `🟢 ${cData.active_count} passenger(s) checked in on Train ${trainNo}`;
-            } catch {}
+            } catch { }
         }
 
         async function handleMandatoryCheckIn(e) {
@@ -879,7 +876,6 @@
                 pushSub = await subscribeBackgroundPush();
             } catch (err) {
                 pushNote = `⚠️ Push off (${err.message})`;
-                console.warn("Push setup failed:", err);
             }
 
             const params = new URLSearchParams(window.location.search);
@@ -919,7 +915,6 @@
                 `✅ ${checkedInPassenger.name} (${checkedInPassenger.coach}-${checkedInPassenger.seat_no}) • ${checkedInPassenger.pushNote || "Checked in"}`;
             fetchSwapRequests();
 
-            // Auto-refresh requests every 5 seconds so co-passengers see new requests live
             if (swapPollInterval) clearInterval(swapPollInterval);
             swapPollInterval = setInterval(fetchSwapRequests, 5000);
         }
@@ -1046,24 +1041,30 @@
         }
 
         // Auto-restore Seat Swap check-in on page load / refresh
-        window.addEventListener("DOMContentLoaded", () => {
+        window.addEventListener("DOMContentLoaded", async () => {
             const params = new URLSearchParams(window.location.search);
             const urlTrain = params.get("train");
             const savedTrain = localStorage.getItem("last_swap_train");
+            const highlightId = params.get("highlight");
+            const autoAccept = params.get("autoAccept") === "1";
 
             if (params.get("section") === "swap" || urlTrain) {
                 switchView("swap");
                 const t = urlTrain || savedTrain;
                 if (t) {
                     document.getElementById("swapTrainInput").value = t;
-                    loadSwapTrain();
+                    await loadSwapTrain();
+                    if (autoAccept && highlightId && checkedInPassenger) {
+                        acceptSwapRequest(parseInt(highlightId, 10));
+                        window.history.replaceState({}, "", `/?section=swap&train=${encodeURIComponent(t)}`);
+                    }
                 }
             } else if (savedTrain) {
-                // Pre-load saved train in background so clicking Seat Swap tab restores immediately
                 document.getElementById("swapTrainInput").value = savedTrain;
                 loadSwapTrain();
             }
         });
+
         // Initial load
         loadTrain();
     </script>

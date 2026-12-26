@@ -9,10 +9,10 @@ from database import get_connection
 
 router = APIRouter(prefix="/api/seat-swap", tags=["Seat Swap"])
 
-# Set these in your environment (.env or Render/hosting dashboard)
-VAPID_PUBLIC_KEY = os.getenv("VAPID_PUBLIC_KEY", "")
-VAPID_PRIVATE_KEY = os.getenv("VAPID_PRIVATE_KEY", "")
-VAPID_CLAIMS = {"sub": os.getenv("VAPID_EMAIL", "mailto:admin@coachcrowd.local")}
+VAPID_PUBLIC_KEY = os.getenv("VAPID_PUBLIC_KEY", "").strip()
+VAPID_PRIVATE_KEY = os.getenv("VAPID_PRIVATE_KEY", "").strip()
+_raw_email = (os.getenv("VAPID_EMAIL") or "admin@coachcrowd.local").strip()
+VAPID_CLAIMS = {"sub": _raw_email if _raw_email.startswith("mailto:") else f"mailto:{_raw_email}"}
 
 
 class PassengerCheckIn(BaseModel):
@@ -25,7 +25,7 @@ class PassengerCheckIn(BaseModel):
     travel_class: str
     berth_type: str
     push_subscription: dict | None = None
-    destination_eta: str | None = None  # ISO timestamp from QR code
+    destination_eta: str | None = None
 
 
 class SwapRequestIn(BaseModel):
@@ -65,7 +65,7 @@ def purge_expired_passengers():
 def send_background_push(train_number: str, exclude_phone: str, title: str, body: str, url: str):
     """Send Web Push notifications to all active checked-in passengers on the same train."""
     if not VAPID_PUBLIC_KEY or not VAPID_PRIVATE_KEY:
-        return  # Skip push silently if VAPID keys are not configured yet
+        return
 
     purge_expired_passengers()
     conn = get_connection()
@@ -89,7 +89,7 @@ def send_background_push(train_number: str, exclude_phone: str, title: str, body
                 subscription_info=json.loads(p["push_subscription"]),
                 data=payload,
                 vapid_private_key=VAPID_PRIVATE_KEY,
-                vapid_claims=VAPID_CLAIMS,
+                vapid_claims=VAPID_CLAIMS.copy(),
             )
         except WebPushException as ex:
             if ex.response and ex.response.status_code in (404, 410):
@@ -128,9 +128,16 @@ def checkin_passenger(data: PassengerCheckIn):
             expires_at = excluded.expires_at
         """,
         (
-            train_no, data.name.strip(), data.phone.strip(), (data.email or "").strip(),
-            data.coach.strip().upper(), data.seat_no.strip().upper(),
-            data.travel_class, data.berth_type, sub_json, expires_at,
+            train_no,
+            data.name.strip(),
+            data.phone.strip(),
+            (data.email or "").strip(),
+            data.coach.strip().upper(),
+            data.seat_no.strip().upper(),
+            data.travel_class,
+            data.berth_type,
+            sub_json,
+            expires_at,
         ),
     )
     conn.commit()
@@ -164,12 +171,18 @@ def create_swap_request(data: SwapRequestIn, background_tasks: BackgroundTasks):
         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         """,
         (
-            train_no, data.requester_name.strip(), data.requester_phone.strip(),
+            train_no,
+            data.requester_name.strip(),
+            data.requester_phone.strip(),
             (data.requester_email or "").strip(),
-            data.current_coach.strip().upper(), data.current_seat.strip().upper(),
-            data.current_class, data.current_berth,
-            data.desired_class, data.desired_berth,
-            data.swap_type, data.compensation_amount if data.swap_type == "PAID" else 0,
+            data.current_coach.strip().upper(),
+            data.current_seat.strip().upper(),
+            data.current_class,
+            data.current_berth,
+            data.desired_class,
+            data.desired_berth,
+            data.swap_type,
+            data.compensation_amount if data.swap_type == "PAID" else 0,
             (data.reason or "").strip(),
         ),
     )
@@ -227,7 +240,6 @@ def accept_swap_request(request_id: int, data: SwapAcceptIn, background_tasks: B
     updated = dict(cur.execute("SELECT * FROM seat_swap_requests WHERE id = ?", (request_id,)).fetchone())
     conn.close()
 
-    # Notify the original requester in the background as well
     background_tasks.add_task(
         send_background_push,
         updated["train_number"],
@@ -237,38 +249,3 @@ def accept_swap_request(request_id: int, data: SwapAcceptIn, background_tasks: B
         f"/?section=swap&train={updated['train_number']}",
     )
     return {"status": "accepted", "request": updated}
-
-@router.get("/test-push/{train_number}")
-def test_push_delivery(train_number: str):
-    train_no = train_number.strip().upper()
-    if not VAPID_PUBLIC_KEY or not VAPID_PRIVATE_KEY:
-        return {"error": "VAPID_PUBLIC_KEY or VAPID_PRIVATE_KEY is missing in Render env"}
-
-    conn = get_connection()
-    rows = conn.execute(
-        "SELECT id, name, phone, push_subscription, expires_at FROM active_passengers WHERE train_number = ?",
-        (train_no,),
-    ).fetchall()
-    conn.close()
-
-    results = []
-    for r in rows:
-        if not r["push_subscription"]:
-            results.append({"phone": r["phone"], "status": "NO_SUBSCRIPTION_SAVED"})
-            continue
-        try:
-            webpush(
-                subscription_info=json.loads(r["push_subscription"]),
-                data=json.dumps({
-                    "title": f"Test Alert • Train {train_no}",
-                    "body": "If you see this, background push is working!",
-                    "url": f"/?section=swap&train={train_no}"
-                }),
-                vapid_private_key=VAPID_PRIVATE_KEY,
-                vapid_claims=VAPID_CLAIMS.copy(),
-            )
-            results.append({"phone": r["phone"], "status": "SENT_OK"})
-        except Exception as ex:
-            results.append({"phone": r["phone"], "status": "FAILED", "error": repr(ex)})
-
-    return {"train_number": train_no, "checked_in_count": len(rows), "results": results}
